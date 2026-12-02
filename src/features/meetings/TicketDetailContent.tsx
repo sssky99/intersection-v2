@@ -18,6 +18,7 @@ import {
   formatTicketDateLabel,
   formatTicketTimeLabel,
 } from "@/components/IntersectionTicketCard";
+import { ticketApplicationClosesAt } from "@/lib/ticketDate";
 import { NaverMapPreview } from "@/components/NaverMapPreview";
 import { SafeImage } from "@/components/SafeImage";
 import {
@@ -347,7 +348,7 @@ export function TicketDetailContent({
           startWithBorder={startWithBorder}
         >
           <TicketCoursePanel
-        friendPhotoUrl={friendPhotoUrl}
+            friendPhotoUrl={friendPhotoUrl}
             withFriend={withFriend}
             ticket={ticket}
             steps={courseSteps}
@@ -617,7 +618,8 @@ export function TicketCoursePanel({
               friendPhotoUrl={friendPhotoUrl}
               withFriend={withFriend}
               stepIndex={index}
-              keepDinnerGroup={ticket.groupActivity === false}
+              keepDinnerGroup={ticket.groupActivity === false && !ticket.previewInvitationRequired}
+              showOtherMembers={!ticket.previewInvitationRequired}
               participantPhotoUrl={participantPhotoUrl}
               participantArrivalStatus={participantArrivalStatus}
               counterpartArrivalStatus={counterpartArrivalStatus}
@@ -906,7 +908,9 @@ export function RouletteDeadlineCountdown({
 
 function JoinDeadlineCountdown({ ticket }: { ticket: GatheringTicket }) {
   const startAt = ticketStartAt(ticket);
-  const deadlineAt = startAt ? new Date(startAt.getTime() - dayMs) : null;
+  const deadlineAt = ticket.previewInvitationRequired
+    ? ticketApplicationClosesAt(ticket.date, ticket.time, ticket.applicationClosesAt)
+    : startAt && new Date(startAt.getTime() - dayMs);
   if (!deadlineAt) return null;
 
   return (
@@ -914,7 +918,7 @@ function JoinDeadlineCountdown({ ticket }: { ticket: GatheringTicket }) {
       deadlineAt={deadlineAt}
       activeLabel="참여 마감까지 남은 시간"
       closedLabel="참여 신청이 마감됐어요"
-      visibleWithinMs={joinCountdownWindowMs}
+      visibleWithinMs={ticket.previewInvitationRequired ? undefined : joinCountdownWindowMs}
     />
   );
 }
@@ -1066,6 +1070,7 @@ function participantArrivalStatusLabel(
 function JourneyPeoplePanel({
   stepIndex,
   keepDinnerGroup = false,
+  showOtherMembers = true,
   participantPhotoUrl,
   withFriend = false,
   friendPhotoUrl,
@@ -1079,6 +1084,7 @@ function JourneyPeoplePanel({
 }: {
   stepIndex: number;
   keepDinnerGroup?: boolean;
+  showOtherMembers?: boolean;
   participantPhotoUrl?: string | null;
   friendPhotoUrl?: string | null;
   withFriend?: boolean;
@@ -1164,7 +1170,7 @@ function JourneyPeoplePanel({
             ...previewMatchPhotoUrls.slice(0, matchMemberCount ?? defaultMatchMemberCount),
             ...(withFriend
               ? [friendPhotoUrl ?? "", participantPhotoUrl ?? ""]
-              : participantPhotoUrl ? [participantPhotoUrl] : []),
+              : participantPhotoUrl || !showOtherMembers ? [participantPhotoUrl ?? ""] : []),
           ]}
           clearLastPhoto={Boolean(participantPhotoUrl)}
           clearLastCount={withFriend ? 2 : 0}
@@ -1173,15 +1179,17 @@ function JourneyPeoplePanel({
           <strong className="font-black text-black/72">저녁을 함께한 멤버</strong>
         </p>
       </div>
-      <div className="flex min-h-12 items-center gap-2.5 border-t border-black/[0.06] px-3.5">
-        <JourneyAvatarStack
-          tone="cool"
-          photoUrls={previewOtherMemberPhotoUrls.slice(0, 6)}
-        />
-        <p className="text-[10px] font-bold text-black/44">
-          다른 <strong className="font-black text-black/72">교집합 멤버들</strong>도 함께해요
-        </p>
-      </div>
+      {showOtherMembers && (
+        <div className="flex min-h-12 items-center gap-2.5 border-t border-black/[0.06] px-3.5">
+          <JourneyAvatarStack
+            tone="cool"
+            photoUrls={previewOtherMemberPhotoUrls.slice(0, 6)}
+          />
+          <p className="text-[10px] font-bold text-black/44">
+            다른 <strong className="font-black text-black/72">교집합 멤버들</strong>도 함께해요
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -1288,7 +1296,7 @@ function MatchMembersSheet({
             ))}
           </div>
 
-          {activeStepIndex === 0 || ticket.groupActivity === false ? (
+          {activeStepIndex === 0 || ticket.groupActivity === false || ticket.previewInvitationRequired ? (
             <section className="mt-6 rounded-[26px] border border-black/10 bg-white/45 px-4 py-5 shadow-[0_18px_50px_rgba(39,34,24,0.08)]">
               <div className="flex items-center gap-2.5">
                 <h3 className="text-[17px] font-black tracking-[-0.035em]">내 테이블</h3>
@@ -1471,7 +1479,7 @@ function JourneyAvatarStack({
   );
 }
 
-export function courseStepTimeLabel(startTime: string, offsetMinutes: number) {
+function courseStepTimeLabel(startTime: string, offsetMinutes: number) {
   const matched = startTime.match(/(\d{1,2}):(\d{2})/);
   if (!matched) return offsetMinutes === 0 ? startTime : `시작 +${offsetMinutes}분`;
 

@@ -10,6 +10,7 @@ import {
 import { uniqueTicketImageUrls } from "@/lib/ticketImages";
 
 type IntersectionTicketCardProps = {
+  backgroundClassName?: string;
   title: ReactNode;
   imageUrl?: string | null;
   imageUrls?: ReadonlyArray<string | null | undefined> | null;
@@ -218,6 +219,7 @@ export function RotatingTicketBackground({
 }
 
 export function IntersectionTicketCard({
+  backgroundClassName,
   title,
   imageUrl,
   imageUrls,
@@ -292,6 +294,7 @@ export function IntersectionTicketCard({
         <RotatingTicketBackground
           imageUrls={backgroundImageUrls}
           visible={imageVisible}
+          className={backgroundClassName}
           priority={priority}
         />
       ) : (
