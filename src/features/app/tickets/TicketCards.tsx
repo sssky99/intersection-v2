@@ -63,12 +63,15 @@ export function DeclinedTicketCard({
   );
 }
 
-function ticketCover(ticket: GatheringTicket) {
+function ticketCover(ticket: GatheringTicket, state: "default" | "applied" = "default") {
   const imageUrl = ticketCoverImageUrl(ticket);
+  const backgroundClassName = state === "applied"
+    ? "scale-[1.04] blur-[2px]"
+    : "scale-[1.16] blur-[16px]";
   return {
     appearance: imageUrl ? "photo" : "minimal",
     imageUrl,
-    backgroundClassName: imageUrl ? "scale-[1.16] blur-[16px]" : undefined,
+    backgroundClassName: imageUrl ? backgroundClassName : undefined,
   } as const;
 }
 
@@ -101,7 +104,7 @@ export function StoredTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket)}
+        {...ticketCover(ticket, "applied")}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -146,7 +149,7 @@ export function AssignedApplicationTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket)}
+        {...ticketCover(ticket, "applied")}
         date={application.meetingDate || ticket.date}
         time={application.meetingTime || ticket.time}
         location={`서울\n${ticket.area || application.region}`}
@@ -169,7 +172,7 @@ export function InteractionTicketCard({
   onOpen: () => void;
 }) {
   const { ticket, status } = interaction;
-  const applicationComplete = Boolean(
+  const applicationComplete = status === "payment_confirmed" || Boolean(
     application && ["waitlisted", "on_hold"].includes(application.status),
   );
   const showsDeadline =
@@ -194,7 +197,7 @@ export function InteractionTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket)}
+        {...ticketCover(ticket, applicationComplete ? "applied" : "default")}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
