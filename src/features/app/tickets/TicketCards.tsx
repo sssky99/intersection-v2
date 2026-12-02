@@ -163,7 +163,7 @@ export function InteractionTicketCard({
     application && ["waitlisted", "on_hold"].includes(application.status),
   );
   const showsDeadline =
-    !applicationComplete && ticketInteractionShowsDeadline(status);
+    !ticket.previewInvitationRequired && !applicationComplete && ticketInteractionShowsDeadline(status);
   return (
     <motion.div
       role="button"
@@ -184,7 +184,8 @@ export function InteractionTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        appearance="minimal"
+        appearance={ticket.privatePreviewImage ? "photo" : "minimal"}
+        imageUrl={ticket.privatePreviewImage}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}

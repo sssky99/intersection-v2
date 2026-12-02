@@ -341,6 +341,7 @@ function toPublicEventTicket(event: PublicMeetingEventRow): GatheringTicket {
   return {
     id: event.id,
     ...readMeetingEventOptions(snapshot),
+    ...(snapshot.memberPreview === true ? { previewInvitationRequired: true } : {}),
     templateId: event.program_id,
     stageCopy: sanitizeTicketStageCopy(snapshot.stageCopy),
     applicationClosed: Boolean(

@@ -1471,7 +1471,7 @@ function JourneyAvatarStack({
   );
 }
 
-function courseStepTimeLabel(startTime: string, offsetMinutes: number) {
+export function courseStepTimeLabel(startTime: string, offsetMinutes: number) {
   const matched = startTime.match(/(\d{1,2}):(\d{2})/);
   if (!matched) return offsetMinutes === 0 ? startTime : `시작 +${offsetMinutes}분`;
 
