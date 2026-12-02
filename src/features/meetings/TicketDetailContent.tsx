@@ -296,11 +296,13 @@ export function TicketDetailContent({
   footer?: ReactNode;
 }) {
   const randomPreviewPhotoUrls = randomMemberPhotoUrls(ticket);
-  const resolvedMatchPhotoUrls = matchMemberCount === undefined || withFriend
-    ? randomPreviewPhotoUrls.slice(0, defaultMatchMemberCount)
+  const useSamplePhotos = matchMemberCount === undefined || withFriend || ticket.previewInvitationRequired === true;
+  const tableCompanions = matchMemberCount ?? defaultMatchMemberCount;
+  const resolvedMatchPhotoUrls = useSamplePhotos
+    ? randomPreviewPhotoUrls.slice(0, tableCompanions)
     : previewMatchPhotoUrls;
-  const resolvedOtherMemberPhotoUrls = matchMemberCount === undefined || withFriend
-    ? randomPreviewPhotoUrls.slice(defaultMatchMemberCount, defaultMatchMemberCount + 6)
+  const resolvedOtherMemberPhotoUrls = useSamplePhotos
+    ? randomPreviewPhotoUrls.slice(tableCompanions, tableCompanions + 6)
     : previewOtherMemberPhotoUrls;
   const visibleSections = new Set(sections);
   const courseSteps = cleanCourseSteps(ticket.courseSteps);
@@ -618,8 +620,7 @@ export function TicketCoursePanel({
               friendPhotoUrl={friendPhotoUrl}
               withFriend={withFriend}
               stepIndex={index}
-              keepDinnerGroup={ticket.groupActivity === false && !ticket.previewInvitationRequired}
-              showOtherMembers={!ticket.previewInvitationRequired}
+              keepDinnerGroup={ticket.groupActivity === false}
               participantPhotoUrl={participantPhotoUrl}
               participantArrivalStatus={participantArrivalStatus}
               counterpartArrivalStatus={counterpartArrivalStatus}
@@ -1070,7 +1071,6 @@ function participantArrivalStatusLabel(
 function JourneyPeoplePanel({
   stepIndex,
   keepDinnerGroup = false,
-  showOtherMembers = true,
   participantPhotoUrl,
   withFriend = false,
   friendPhotoUrl,
@@ -1084,7 +1084,6 @@ function JourneyPeoplePanel({
 }: {
   stepIndex: number;
   keepDinnerGroup?: boolean;
-  showOtherMembers?: boolean;
   participantPhotoUrl?: string | null;
   friendPhotoUrl?: string | null;
   withFriend?: boolean;
@@ -1170,7 +1169,7 @@ function JourneyPeoplePanel({
             ...previewMatchPhotoUrls.slice(0, matchMemberCount ?? defaultMatchMemberCount),
             ...(withFriend
               ? [friendPhotoUrl ?? "", participantPhotoUrl ?? ""]
-              : participantPhotoUrl || !showOtherMembers ? [participantPhotoUrl ?? ""] : []),
+              : participantPhotoUrl ? [participantPhotoUrl] : []),
           ]}
           clearLastPhoto={Boolean(participantPhotoUrl)}
           clearLastCount={withFriend ? 2 : 0}
@@ -1179,17 +1178,15 @@ function JourneyPeoplePanel({
           <strong className="font-black text-black/72">저녁을 함께한 멤버</strong>
         </p>
       </div>
-      {showOtherMembers && (
-        <div className="flex min-h-12 items-center gap-2.5 border-t border-black/[0.06] px-3.5">
-          <JourneyAvatarStack
-            tone="cool"
-            photoUrls={previewOtherMemberPhotoUrls.slice(0, 6)}
-          />
-          <p className="text-[10px] font-bold text-black/44">
-            다른 <strong className="font-black text-black/72">교집합 멤버들</strong>도 함께해요
-          </p>
-        </div>
-      )}
+      <div className="flex min-h-12 items-center gap-2.5 border-t border-black/[0.06] px-3.5">
+        <JourneyAvatarStack
+          tone="cool"
+          photoUrls={previewOtherMemberPhotoUrls.slice(0, 6)}
+        />
+        <p className="text-[10px] font-bold text-black/44">
+          다른 <strong className="font-black text-black/72">교집합 멤버들</strong>도 함께해요
+        </p>
+      </div>
     </div>
   );
 }
@@ -1296,7 +1293,7 @@ function MatchMembersSheet({
             ))}
           </div>
 
-          {activeStepIndex === 0 || ticket.groupActivity === false || ticket.previewInvitationRequired ? (
+          {activeStepIndex === 0 || ticket.groupActivity === false ? (
             <section className="mt-6 rounded-[26px] border border-black/10 bg-white/45 px-4 py-5 shadow-[0_18px_50px_rgba(39,34,24,0.08)]">
               <div className="flex items-center gap-2.5">
                 <h3 className="text-[17px] font-black tracking-[-0.035em]">내 테이블</h3>
