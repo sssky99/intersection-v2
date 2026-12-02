@@ -36,8 +36,9 @@ export async function POST(request: NextRequest) {
   // Resolve trusted event copy before reserving; recipient/text cannot be supplied by the client.
   const { data: application } = await admin.from("meeting_date_applications").select("event_id,meeting_date,meeting_time").eq("id", body.applicationId).eq("user_id", user.id).single();
   if (!application?.event_id) return reply({ error: "신청을 먼저 완료해 주세요." }, 400);
-  const { data: event } = await admin.from("meeting_events").select("title,event_date,starts_at,visibility").eq("id", application.event_id).single();
+  const { data: event } = await admin.from("meeting_events").select("title,event_date,starts_at,visibility,memberPreview:detail_snapshot->>memberPreview").eq("id", application.event_id).single();
   if (!event) return reply({ error: "모임을 확인할 수 없어요." }, 400);
+  if (event.memberPreview === "true") return reply({ error: "개인 초대 티켓은 본인만 신청할 수 있어요." }, 403);
   if (boardRequest && !canInviteToFriendEvent(event)) return reply({ error: "초대가 마감되었거나 공개되지 않은 모임이에요." }, 409);
   const { data: recipients, error: recipientError } = await admin.from("profiles").select("name").eq("phone_normalized", phone).is("archived_at", null).limit(2);
   if (recipientError) return reply({ error: "초대 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요." }, 503);

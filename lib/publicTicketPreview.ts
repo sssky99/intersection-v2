@@ -552,6 +552,35 @@ async function previewTicketsFromInstances(
     .filter((ticket): ticket is GatheringTicket => Boolean(ticket));
 }
 
+type MemberApplicationEvent = PublicMeetingEventRow & {
+  visibility: string;
+  source_template_id: string;
+  private_image: string | null;
+  rejected: boolean;
+};
+
+export async function getMemberApplicationEvents(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string,
+  options: { eventId?: string; includeImage?: boolean } = {},
+) {
+  const { data, error } = await admin.rpc("member_application_ticket_access", {
+    p_user_id: userId,
+    p_event_id: options.eventId ?? null,
+    p_include_image: options.includeImage ?? false,
+  });
+  if (error) throw error;
+  return (data ?? []) as MemberApplicationEvent[];
+}
+
+export function toMemberApplicationTicket(row: MemberApplicationEvent): GatheringTicket {
+  return {
+    ...toPublicEventTicket(row),
+    privatePreviewImage: row.private_image ?? undefined,
+    rejected: row.rejected,
+  };
+}
+
 export async function getMeetingTicketsByEventIds(
   eventIds: string[],
 ): Promise<GatheringTicket[]> {

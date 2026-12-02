@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requestUserId } from "@/lib/adminUserView";
 import {
   getMeetingTicketsByEventIds,
+  getMemberApplicationEvents,
+  toMemberApplicationTicket,
   getMeetingTicketsByInstanceIds,
 } from "@/lib/publicTicketPreview";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -94,40 +96,19 @@ async function interactionResponse(
       .filter((ticket) => !hasTicketStarted(ticket.date, ticket.time))
       .map((ticket) => [ticket.id, ticket]),
   );
-  const previewTemplateIds = (data ?? [])
-    .filter((row) => row.event_id && ticketMap.get(row.event_id)?.previewInvitationRequired)
-    .map((row) => row.ticket_template_id);
-  const previewImages = new Map<string, string>();
-  if (context.isAccountSession && previewTemplateIds.length) {
-    const { data: invitations, error: invitationError } = await context.admin
-      .from("ticket_invitations")
-      .select("instance:ticket_instances!inner(template_id,template:ticket_templates!inner(image_url))")
-      .eq("user_id", context.userId)
-      .in("status", ["sent", "viewed", "accepted"])
-      .gt("expires_at", new Date().toISOString())
-      .in("instance.template_id", previewTemplateIds)
-      .eq("instance.visibility", "invite_only")
-      .eq("instance.operation_code", "MEMBER-PREVIEW")
-      .eq("instance.template.visibility", "invite_only")
-      .eq("instance.template.operation_code", "MEMBER-PREVIEW")
-      .returns<Array<{ instance: { template_id: string; template: { image_url: string | null } } }>>();
-    if (invitationError) throw invitationError;
-    for (const { instance } of invitations ?? []) {
-      const image = instance.template.image_url;
-      if (image?.startsWith("data:image/jpeg;base64,")) {
-        previewImages.set(instance.template_id, image);
-      }
-    }
-  }
+  const invitedTickets = context.isAccountSession && eventTickets.some((ticket) => ticket.previewInvitationRequired)
+    ? await getMemberApplicationEvents(context.admin, context.userId, { includeImage: true })
+    : [];
+  const invitedById = new Map(invitedTickets.map((row) => [row.id, toMemberApplicationTicket(row)]));
   const interactions = (data ?? [])
     .map((row): TicketInteraction | null => {
       const ticketId = row.event_id ?? row.ticket_instance_id;
       const ticket = ticketId ? ticketMap.get(ticketId) : null;
       if (!ticket) return null;
-      const privatePreviewImage = previewImages.get(row.ticket_template_id);
-      if (ticket.previewInvitationRequired && !privatePreviewImage) return null;
+      const readable = ticket.previewInvitationRequired ? invitedById.get(ticket.id) : ticket;
+      if (!readable) return null;
       return {
-        ticket: ticket.previewInvitationRequired ? { ...ticket, privatePreviewImage } : ticket,
+        ticket: readable,
         status: row.status,
         openedAt: row.opened_at,
         respondedAt: row.responded_at,
@@ -162,7 +143,7 @@ async function saveInteraction(
   const allowedVisibilities = context.includeTestOnly
     ? ["public", "test_only"]
     : ["public"];
-  const { data: event, error: eventError } = await context.admin
+  const { data: listedEvent, error: eventError } = await context.admin
     .from("meeting_events")
     .select("id,program_id,title,event_date,starts_at,region")
     .eq("id", ticketInstanceId)
@@ -177,6 +158,10 @@ async function saveInteraction(
     }>();
   if (eventError && eventError.code !== "PGRST205") throw eventError;
 
+  const invitation = !listedEvent && !eventError && !guestImport
+    ? (await getMemberApplicationEvents(context.admin, context.userId, { eventId: ticketInstanceId }))[0]
+    : undefined;
+  const event = listedEvent ?? invitation;
   const instanceResult = event
     ? null
     : await context.admin
@@ -200,7 +185,7 @@ async function saveInteraction(
     ? {
         kind: "event" as const,
         id: event.id,
-        templateId: event.program_id,
+        templateId: invitation?.source_template_id ?? event.program_id,
         title: event.title,
         date: event.event_date,
         time: event.starts_at,

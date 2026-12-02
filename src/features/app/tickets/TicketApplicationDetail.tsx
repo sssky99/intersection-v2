@@ -3,6 +3,7 @@ import {
   formatTicketDateLabel,
   formatTicketTimeLabel,
 } from "@/components/IntersectionTicketCard";
+import { PersonalTicketHeader } from "@/features/meetings/PersonalTicketHeader";
 import { TicketDetailContent } from "@/features/meetings/TicketDetailContent";
 import { ticketFadeTransition } from "@/features/meetings/ticketTransitions";
 import type { GatheringTicket } from "@/types/ticket";
@@ -352,9 +353,7 @@ export function AssignedApplicationTicketDetailView({
   const [responding, setResponding] = useState(false);
   const [responseError, setResponseError] = useState<string | null>(null);
 
-  const [previewResponse, setPreviewResponse] = useState<"yes" | "no" | null>(null);
   const photo = ticket.privatePreviewImage;
-  const [dinnerTitle, activityTitle] = photo ? ticket.title.split(" & ") : [];
   const matchMemberCount = photo && ticket.maxParticipantCount
     ? ticket.maxParticipantCount - 1
     : undefined;
@@ -394,37 +393,22 @@ export function AssignedApplicationTicketDetailView({
         <X size={18} aria-hidden />
       </button>
 
-      <motion.header
-        initial={photo ? false : { y: "32vh" }}
-        animate={{ y: 0 }}
-        transition={{ duration: 0.62, ease: [0.22, 1, 0.36, 1] }}
-        className={photo ? "-mx-5 text-center" : "px-10 text-center"}
-      >
-        {photo ? (
-          <div className="private-ticket-hero">
-            <div className="private-ticket-photo">
-              <img src={photo} alt="저녁 식탁에 차려진 음식" />
-            </div>
-            <h1 className="font-ticket-display relative text-balance break-keep px-5 text-[clamp(23px,6.6vw,29px)] font-semibold leading-[1.15] tracking-[-0.035em] text-white [text-shadow:0_1px_7px_rgb(0_0_0/0.75)]">
-              {dinnerTitle}
-              {activityTitle && <span className="block">&amp; {activityTitle}</span>}
-            </h1>
-          </div>
-        ) : (
+      {photo ? <PersonalTicketHeader ticket={ticket} image={photo} /> : (
+        <motion.header
+          initial={{ y: "32vh" }}
+          animate={{ y: 0 }}
+          transition={{ duration: 0.62, ease: [0.22, 1, 0.36, 1] }}
+          className="px-10 text-center"
+        >
           <h1 className="font-ticket-latin whitespace-pre-line text-[30px] font-medium leading-[1.12] tracking-[-0.025em] text-[#24211d]">
             {ticket.title}
           </h1>
-        )}
-        <p className={cn("font-ticket-latin text-[13px] font-medium text-[#24211d]/58", photo ? "mt-1" : "mt-4")}>
-          {[
-            formatTicketDateLabel(ticket.date),
-            formatTicketTimeLabel(ticket.time),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          {ticket.area ? ` · 서울 ${ticket.area}` : ""}
-        </p>
-      </motion.header>
+          <p className="font-ticket-latin mt-4 text-[13px] font-medium text-[#24211d]/58">
+            {[formatTicketDateLabel(ticket.date), formatTicketTimeLabel(ticket.time)].filter(Boolean).join(" · ")}
+            {ticket.area ? ` · 서울 ${ticket.area}` : ""}
+          </p>
+        </motion.header>
+      )}
 
       <motion.div
         initial={{ opacity: 0, y: 28 }}
@@ -452,15 +436,14 @@ export function AssignedApplicationTicketDetailView({
       )}
       {typeof document !== "undefined" &&
         createPortal(
-          photo || (onAccept && onDecline) ? (
+          onAccept && onDecline ? (
             <div className="fixed bottom-[calc(10px+env(safe-area-inset-bottom))] left-1/2 z-[70] grid h-[68px] w-[calc(100%-32px)] max-w-[388px] -translate-x-1/2 grid-cols-[0.72fr_2.1fr] items-center gap-2 rounded-full border border-black/12 bg-[#f7f4ed]/96 p-1.5 shadow-[0_16px_38px_rgba(24,24,20,0.2)] backdrop-blur-xl">
               <motion.button
                 type="button"
                 whileTap={!responding ? { scale: 0.98 } : undefined}
                 disabled={responding}
-                aria-pressed={photo ? previewResponse === "no" : undefined}
-                onClick={photo ? () => setPreviewResponse("no") : () => void decline()}
-                className="flex h-[56px] items-center justify-center rounded-full bg-transparent text-[15px] font-black tracking-[0.04em] text-black/42 aria-pressed:bg-black/10 aria-pressed:text-black disabled:opacity-40"
+                onClick={() => void decline()}
+                className="flex h-[56px] items-center justify-center rounded-full bg-transparent text-[15px] font-black tracking-[0.04em] text-black/42 disabled:opacity-40"
               >
                 NO
               </motion.button>
@@ -468,9 +451,8 @@ export function AssignedApplicationTicketDetailView({
                 type="button"
                 whileTap={!responding ? { scale: 0.98 } : undefined}
                 disabled={responding}
-                aria-pressed={photo ? previewResponse === "yes" : undefined}
-                onClick={photo ? () => setPreviewResponse("yes") : onAccept}
-                className="font-ticket-latin flex h-[56px] items-center justify-center rounded-full bg-black text-[18px] font-bold italic tracking-[0.08em] text-white shadow-[0_10px_26px_rgba(0,0,0,0.14)] aria-pressed:ring-2 aria-pressed:ring-[#98856d] disabled:bg-black/20"
+                onClick={onAccept}
+                className="font-ticket-latin flex h-[56px] items-center justify-center rounded-full bg-black text-[18px] font-bold italic tracking-[0.08em] text-white shadow-[0_10px_26px_rgba(0,0,0,0.14)] disabled:bg-black/20"
               >
                 YES
               </motion.button>
