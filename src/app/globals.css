@@ -260,6 +260,33 @@ button {
 }
 /* The ticket detail expands from the stone-ivory ticket surface. Nested
    journey layers stay in the same desaturated warm-neutral family. */
+/* The image and its contrast overlay fade together behind the title. */
+.private-ticket-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: end;
+  min-height: clamp(210px, 59vw, 254px);
+  padding: 64px 0 36px;
+}
+.private-ticket-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  mask-image: linear-gradient(to bottom, #000 0% 78%, rgb(0 0 0 / 90%) 84%, rgb(0 0 0 / 32%) 94%, transparent 100%);
+}
+.private-ticket-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.private-ticket-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 18%, rgb(0 0 0 / 14%) 43%, rgb(0 0 0 / 48%) 83%);
+}
+
 .ticket-detail-stone [class*="text-black"] {
   color: rgb(36 33 29 / 0.58) !important;
 }

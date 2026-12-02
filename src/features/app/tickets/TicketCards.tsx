@@ -163,7 +163,7 @@ export function InteractionTicketCard({
     application && ["waitlisted", "on_hold"].includes(application.status),
   );
   const showsDeadline =
-    !ticket.previewInvitationRequired && !applicationComplete && ticketInteractionShowsDeadline(status);
+    !applicationComplete && ticketInteractionShowsDeadline(status);
   return (
     <motion.div
       role="button"
@@ -186,6 +186,7 @@ export function InteractionTicketCard({
         title={ticket.title}
         appearance={ticket.privatePreviewImage ? "photo" : "minimal"}
         imageUrl={ticket.privatePreviewImage}
+        backgroundClassName={ticket.privatePreviewImage ? "scale-[1.16] blur-[16px]" : undefined}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -341,7 +342,12 @@ export function UnansweredTicketCountdown({
     <time
       dateTime={ticketResponseDeadline(ticket)?.toISOString()}
       aria-label={`마감까지 ${remainingTime}`}
-      className="pointer-events-none absolute inset-x-6 bottom-7 z-10 text-center text-[12px] font-semibold tabular-nums text-[#24211d]/75"
+      className={cn(
+        "pointer-events-none absolute z-10 text-center text-[12px] font-semibold tabular-nums",
+        ticket.privatePreviewImage
+          ? "right-4 top-4 rounded-full bg-black/55 px-3 py-1.5 text-white"
+          : "inset-x-6 bottom-7 text-[#24211d]/75",
+      )}
     >
       마감까지 {remainingTime}
     </time>
