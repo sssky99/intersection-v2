@@ -1,5 +1,5 @@
 "use client";
-import { ticketCoverImageUrl } from "@/lib/ticketImages";
+import { useTicketPhoto } from "@/features/meetings/TicketPhotoExperiment";
 import { IntersectionTicketCard } from "@/components/IntersectionTicketCard";
 import { type MeetingDateApplication } from "@/lib/meetingDateApplications";
 import { ticketStartAtInKst } from "@/lib/ticketDate";
@@ -30,8 +30,10 @@ export function DeclinedTicketCard({
   ticket: GatheringTicket;
   onOpen: () => void;
 }) {
+  const photo = useTicketPhoto(ticket, "card");
   return (
     <motion.div
+      ref={photo.ref}
       role="button"
       tabIndex={0}
       aria-label={`${ticket.title} 거절한 티켓 상세 보기`}
@@ -50,7 +52,8 @@ export function DeclinedTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket)}
+        appearance={photo.imageUrl ? "photo" : "minimal"}
+        imageUrl={photo.imageUrl}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -63,14 +66,6 @@ export function DeclinedTicketCard({
   );
 }
 
-function ticketCover(ticket: GatheringTicket) {
-  const imageUrl = ticketCoverImageUrl(ticket);
-  return {
-    appearance: imageUrl ? "photo" : "minimal",
-    imageUrl,
-  } as const;
-}
-
 export function StoredTicketCard({
   userTicket,
   onOpen,
@@ -80,8 +75,10 @@ export function StoredTicketCard({
 }) {
   const ticket = userTicket.ticket;
 
+  const photo = useTicketPhoto(ticket, "card");
   return (
     <motion.div
+      ref={photo.ref}
       role="button"
       tabIndex={0}
       aria-label={`${ticket.title} 자세히 보기`}
@@ -100,7 +97,8 @@ export function StoredTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket)}
+        appearance={photo.imageUrl ? "photo" : "minimal"}
+        imageUrl={photo.imageUrl}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -122,8 +120,10 @@ export function AssignedApplicationTicketCard({
   ticket: GatheringTicket;
   onOpen: () => void;
 }) {
+  const photo = useTicketPhoto(ticket, "card");
   return (
     <motion.div
+      ref={photo.ref}
       role="button"
       tabIndex={0}
       aria-label={`${ticket.title} 자세히 보기`}
@@ -145,7 +145,8 @@ export function AssignedApplicationTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket)}
+        appearance={photo.imageUrl ? "photo" : "minimal"}
+        imageUrl={photo.imageUrl}
         date={application.meetingDate || ticket.date}
         time={application.meetingTime || ticket.time}
         location={`서울\n${ticket.area || application.region}`}
@@ -173,8 +174,10 @@ export function InteractionTicketCard({
   );
   const showsDeadline =
     !applicationComplete && ticketInteractionShowsDeadline(status);
+  const photo = useTicketPhoto(ticket, "card");
   return (
     <motion.div
+      ref={photo.ref}
       role="button"
       tabIndex={0}
       aria-label={`${ticket.title} 자세히 보기`}
@@ -193,7 +196,8 @@ export function InteractionTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket)}
+        appearance={photo.imageUrl ? "photo" : "minimal"}
+        imageUrl={photo.imageUrl}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -342,6 +346,7 @@ export function UnansweredTicketCountdown({
     return () => window.clearInterval(timer);
   }, []);
 
+  const { imageUrl } = useTicketPhoto(ticket);
   const remainingTime = ticketResponseRemainingTime(ticket, nowMs);
   if (!remainingTime) return null;
 
@@ -351,7 +356,7 @@ export function UnansweredTicketCountdown({
       aria-label={`마감까지 ${remainingTime}`}
       className={cn(
         "pointer-events-none absolute z-10 text-center text-[12px] font-semibold tabular-nums",
-        ticketCoverImageUrl(ticket)
+        imageUrl
           ? "right-4 top-4 rounded-full bg-black/55 px-3 py-1.5 text-white"
           : "inset-x-6 bottom-7 text-[#24211d]/75",
       )}
