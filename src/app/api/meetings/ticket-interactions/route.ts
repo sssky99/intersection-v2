@@ -54,6 +54,7 @@ async function requestContext(allowAdminView = false) {
   return {
     admin,
     userId: requestUser.userId,
+    isAccountSession: !requestUser.readOnly,
     includeTestOnly: profile?.is_test_participant === true,
   };
 }
@@ -93,13 +94,40 @@ async function interactionResponse(
       .filter((ticket) => !hasTicketStarted(ticket.date, ticket.time))
       .map((ticket) => [ticket.id, ticket]),
   );
+  const previewTemplateIds = (data ?? [])
+    .filter((row) => row.event_id && ticketMap.get(row.event_id)?.previewInvitationRequired)
+    .map((row) => row.ticket_template_id);
+  const previewImages = new Map<string, string>();
+  if (context.isAccountSession && previewTemplateIds.length) {
+    const { data: invitations, error: invitationError } = await context.admin
+      .from("ticket_invitations")
+      .select("instance:ticket_instances!inner(template_id,template:ticket_templates!inner(image_url))")
+      .eq("user_id", context.userId)
+      .in("status", ["sent", "viewed", "accepted"])
+      .gt("expires_at", new Date().toISOString())
+      .in("instance.template_id", previewTemplateIds)
+      .eq("instance.visibility", "invite_only")
+      .eq("instance.operation_code", "MEMBER-PREVIEW")
+      .eq("instance.template.visibility", "invite_only")
+      .eq("instance.template.operation_code", "MEMBER-PREVIEW")
+      .returns<Array<{ instance: { template_id: string; template: { image_url: string | null } } }>>();
+    if (invitationError) throw invitationError;
+    for (const { instance } of invitations ?? []) {
+      const image = instance.template.image_url;
+      if (image?.startsWith("data:image/jpeg;base64,")) {
+        previewImages.set(instance.template_id, image);
+      }
+    }
+  }
   const interactions = (data ?? [])
     .map((row): TicketInteraction | null => {
       const ticketId = row.event_id ?? row.ticket_instance_id;
       const ticket = ticketId ? ticketMap.get(ticketId) : null;
       if (!ticket) return null;
+      const privatePreviewImage = previewImages.get(row.ticket_template_id);
+      if (ticket.previewInvitationRequired && !privatePreviewImage) return null;
       return {
-        ticket,
+        ticket: ticket.previewInvitationRequired ? { ...ticket, privatePreviewImage } : ticket,
         status: row.status,
         openedAt: row.opened_at,
         respondedAt: row.responded_at,
@@ -302,9 +330,10 @@ export async function GET() {
     if (!context) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({
-      interactions: await interactionResponse(context),
-    });
+    return NextResponse.json(
+      { interactions: await interactionResponse(context) },
+      { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } },
+    );
   } catch (error) {
     console.error("Ticket interactions load failed:", error);
     return NextResponse.json(

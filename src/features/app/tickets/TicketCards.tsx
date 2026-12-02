@@ -163,7 +163,7 @@ export function InteractionTicketCard({
     application && ["waitlisted", "on_hold"].includes(application.status),
   );
   const showsDeadline =
-    !applicationComplete && ticketInteractionShowsDeadline(status);
+    !ticket.previewInvitationRequired && !applicationComplete && ticketInteractionShowsDeadline(status);
   return (
     <motion.div
       role="button"

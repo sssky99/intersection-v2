@@ -50,6 +50,8 @@ export type TicketCourseStep = {
 export type GatheringTicket = {
   id: string;
   templateId: string;
+  previewInvitationRequired?: boolean;
+  privatePreviewImage?: string;
   invitationId?: string | null;
   invitationStatus?: "sent" | "viewed" | "accepted" | null;
   rejected?: boolean;

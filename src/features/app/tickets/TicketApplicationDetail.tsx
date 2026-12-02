@@ -352,6 +352,23 @@ export function AssignedApplicationTicketDetailView({
   const [responding, setResponding] = useState(false);
   const [responseError, setResponseError] = useState<string | null>(null);
 
+  if (ticket.privatePreviewImage) {
+    return (
+      <section className="relative h-full overflow-y-auto bg-[#f7f4ee]">
+        <img src={ticket.privatePreviewImage} alt={ticket.title} className="block h-auto w-full" />
+        <p className="sr-only">{ticket.detailSummary}</p>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="티켓 상세 닫기"
+          className="absolute left-[3%] top-3 grid h-11 w-11 place-items-center rounded-full bg-[#f7f4ee] text-[#24211d] shadow"
+        >
+          <X size={18} aria-hidden />
+        </button>
+      </section>
+    );
+  }
+
   const decline = async () => {
     if (!onDecline || responding) return;
     setResponding(true);
