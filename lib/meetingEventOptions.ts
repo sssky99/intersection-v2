@@ -1,5 +1,6 @@
 export type MeetingEventOptions = {
   groupActivity: boolean;
+  coverImageUrl?: string;
   extraFee: { enabled: boolean; description: string; amount: number };
 };
 
@@ -7,7 +8,9 @@ export function readMeetingEventOptions(value: unknown): MeetingEventOptions {
   const source = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const fee = source.extraFee && typeof source.extraFee === "object"
     ? source.extraFee as Record<string, unknown> : {};
+  const cover = typeof source.coverImageUrl === "string" ? source.coverImageUrl.trim() : "";
   return {
+    ...(cover.startsWith("/images/") ? { coverImageUrl: cover } : {}),
     groupActivity: source.groupActivity !== false,
     extraFee: {
       enabled: fee.enabled === true,

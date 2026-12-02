@@ -1,4 +1,5 @@
 "use client";
+import { ticketCoverImageUrl } from "@/lib/ticketImages";
 import {
   formatTicketDateLabel,
   formatTicketTimeLabel,
@@ -77,7 +78,7 @@ export function StoredTicketDetailView({
   onProgressStepChange?: (step: TicketProgressViewStepKey) => void;
 }) {
   const ticket = userTicket.ticket;
-  const photo = ticket.privatePreviewImage;
+  const photo = ticketCoverImageUrl(ticket);
   const matchedMembers = userTicket.members.filter((member) => !member.isSelf);
   const matchedMemberPhotoUrls = matchedMembers
     .map((member) => member.photoUrl?.trim())

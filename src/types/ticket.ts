@@ -52,6 +52,7 @@ export type GatheringTicket = {
   templateId: string;
   previewInvitationRequired?: boolean;
   privatePreviewImage?: string;
+  coverImageUrl?: string;
   invitationId?: string | null;
   invitationStatus?: "sent" | "viewed" | "accepted" | null;
   rejected?: boolean;

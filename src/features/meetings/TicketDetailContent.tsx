@@ -1,5 +1,6 @@
 "use client";
 
+import { ticketCoverImageUrl } from "@/lib/ticketImages";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -272,7 +273,7 @@ export function TicketDetailContent({
   participantArrivalStatus,
   previewMatchPhotoUrls = [],
   previewOtherMemberPhotoUrls = [],
-  matchMemberCount,
+  matchMemberCount: memberCount,
   className,
   sections = defaultSections,
   startWithBorder = false,
@@ -296,7 +297,10 @@ export function TicketDetailContent({
   footer?: ReactNode;
 }) {
   const randomPreviewPhotoUrls = randomMemberPhotoUrls(ticket);
-  const useSamplePhotos = matchMemberCount === undefined || withFriend || ticket.previewInvitationRequired === true;
+  const matchMemberCount = memberCount ?? (ticket.coverImageUrl && ticket.maxParticipantCount
+    ? Math.max(0, ticket.maxParticipantCount - 1)
+    : undefined);
+  const useSamplePhotos = memberCount === undefined || withFriend || ticket.previewInvitationRequired === true;
   const tableCompanions = matchMemberCount ?? defaultMatchMemberCount;
   const resolvedMatchPhotoUrls = useSamplePhotos
     ? randomPreviewPhotoUrls.slice(0, tableCompanions)
@@ -909,7 +913,8 @@ export function RouletteDeadlineCountdown({
 
 function JoinDeadlineCountdown({ ticket }: { ticket: GatheringTicket }) {
   const startAt = ticketStartAt(ticket);
-  const deadlineAt = ticket.previewInvitationRequired
+  const hasPhotoCover = Boolean(ticketCoverImageUrl(ticket));
+  const deadlineAt = hasPhotoCover || ticket.previewInvitationRequired
     ? ticketApplicationClosesAt(ticket.date, ticket.time, ticket.applicationClosesAt)
     : startAt && new Date(startAt.getTime() - dayMs);
   if (!deadlineAt) return null;
@@ -919,7 +924,7 @@ function JoinDeadlineCountdown({ ticket }: { ticket: GatheringTicket }) {
       deadlineAt={deadlineAt}
       activeLabel="참여 마감까지 남은 시간"
       closedLabel="참여 신청이 마감됐어요"
-      visibleWithinMs={ticket.previewInvitationRequired ? undefined : joinCountdownWindowMs}
+      visibleWithinMs={hasPhotoCover || ticket.previewInvitationRequired ? undefined : joinCountdownWindowMs}
     />
   );
 }

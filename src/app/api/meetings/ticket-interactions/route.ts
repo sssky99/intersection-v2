@@ -89,6 +89,7 @@ async function interactionResponse(
     }),
     getMeetingTicketsByEventIds(
       (data ?? []).flatMap((row) => (row.event_id ? [row.event_id] : [])),
+      { excludeArchived: true },
     ),
   ]);
   const ticketMap = new Map(

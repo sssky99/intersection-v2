@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readMeetingEventOptions, validateMeetingEventOptions } from "./meetingEventOptions";
+import { ticketCoverImageUrl } from "./ticketImages";
 import { newEventSnapshot } from "./eventContent";
 
 describe("meeting event options", () => {
@@ -7,6 +8,14 @@ describe("meeting event options", () => {
     expect(readMeetingEventOptions(null)).toEqual({ groupActivity: true, extraFee: { enabled: false, description: "", amount: 0 } });
     expect(newEventSnapshot(null)).toMatchObject({ groupActivity: true, extraFee: { enabled: false } });
   });
+  it("uses the published cover without an invitation and preserves private and plain tickets", () => {
+    const cover = "/images/meetings/dinner.jpg";
+    expect(ticketCoverImageUrl(readMeetingEventOptions({ coverImageUrl: cover }))).toBe(cover);
+    expect(ticketCoverImageUrl(readMeetingEventOptions({ privatePreviewImage: "/private.jpg" }))).toBeUndefined();
+    expect(ticketCoverImageUrl({ privatePreviewImage: "/private.jpg" })).toBe("/private.jpg");
+    expect(ticketCoverImageUrl(readMeetingEventOptions({}))).toBeUndefined();
+  });
+
   it("preserves explicit small-group and surcharge settings when duplicating", () => {
     const settings = { groupActivity: false, extraFee: { enabled: true, description: "베이킹 클래스", amount: 50000 } };
     expect(newEventSnapshot(settings)).toMatchObject(settings);
