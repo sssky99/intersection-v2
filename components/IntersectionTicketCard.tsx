@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { uniqueTicketImageUrls } from "@/lib/ticketImages";
+import { meetingInvitationDisplayTitle } from "@/lib/ticketTitle";
 
 type IntersectionTicketCardProps = {
   backgroundClassName?: string;
@@ -264,8 +265,8 @@ export function IntersectionTicketCard({
         )}
       >
         <div className="absolute inset-x-7 top-1/2 flex -translate-y-1/2 flex-col items-center text-center">
-          <h3 className="font-ticket-latin whitespace-pre-line text-[31px] font-medium leading-[1.12] tracking-[-0.025em] text-[#24211d]">
-            {title}
+          <h3 className="font-ticket-latin whitespace-pre-line break-keep text-[clamp(23px,6.5vw,31px)] font-medium leading-[1.12] tracking-[-0.025em] text-[#24211d] [overflow-wrap:anywhere]">
+            {typeof title === "string" ? meetingInvitationDisplayTitle(title) : title}
           </h3>
           {metaLabel && (
             <p className="font-ticket-latin mt-5 text-[13px] font-medium leading-5 text-[#24211d]/75">
@@ -344,8 +345,8 @@ export function IntersectionTicketCard({
           </span>
         )}
         <div className="absolute inset-x-5 bottom-7 text-left">
-          <h3 className="whitespace-pre-line text-[32px] font-extrabold leading-[1.12] tracking-normal text-white [text-shadow:0_2px_18px_rgba(0,0,0,0.72)]">
-            {title}
+          <h3 className="whitespace-pre-line break-keep text-[clamp(23px,6.5vw,32px)] font-extrabold leading-[1.14] tracking-[-0.025em] text-white [overflow-wrap:anywhere] [text-shadow:0_2px_18px_rgba(0,0,0,0.72)]">
+            {typeof title === "string" ? meetingInvitationDisplayTitle(title) : title}
           </h3>
           {metaLabel && (
             <p className="mt-3 text-[13px] font-extrabold leading-5 text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.68)]">

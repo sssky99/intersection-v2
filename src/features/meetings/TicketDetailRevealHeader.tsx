@@ -2,6 +2,7 @@
 
 
 import { motion } from "framer-motion";
+import { meetingInvitationDisplayTitle } from "@/lib/ticketTitle";
 
 export function TicketDetailRevealHeader({
   title,
@@ -25,13 +26,4 @@ export function TicketDetailRevealHeader({
       </p>
     </motion.header>
   );
-}
-
-
-export function meetingInvitationDisplayTitle(value: string) {
-  const normalized = value.replace(/\s+/g, " ").trim();
-  if (normalized === "디너 & 교집합 시크릿 아지트") {
-    return "디너 &\n교집합 시크릿 아지트";
-  }
-  return normalized;
 }

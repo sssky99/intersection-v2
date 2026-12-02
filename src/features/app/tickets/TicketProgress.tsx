@@ -938,6 +938,7 @@ export function TicketStageContent({
     ticket.courseSteps?.[0]?.reservationName?.trim() ||
     ticket.reservationName?.trim() ||
     null;
+  const journeyMatchMemberCount = userTicket.friendInvitation && !ticket.tableSize ? 4 : matchMemberCount;
   const [arrivalStatus, setArrivalStatus] =
     useState<TicketArrivalStatus | null>(userTicket.arrivalStatus);
 
@@ -967,7 +968,7 @@ export function TicketStageContent({
           participantArrivalStatus={arrivalStatus}
           previewMatchPhotoUrls={previewMatchPhotoUrls}
           previewOtherMemberPhotoUrls={previewOtherMemberPhotoUrls}
-          matchMemberCount={userTicket.friendInvitation ? 4 : matchMemberCount}
+          matchMemberCount={journeyMatchMemberCount}
           withFriend={Boolean(userTicket.friendInvitation)}
           friendPhotoUrl={userTicket.friendInvitation?.photoUrl}
           sections={introDetailSections}
@@ -1003,7 +1004,7 @@ export function TicketStageContent({
           participantArrivalStatus={arrivalStatus}
           previewMatchPhotoUrls={previewMatchPhotoUrls}
           previewOtherMemberPhotoUrls={previewOtherMemberPhotoUrls}
-          matchMemberCount={userTicket.friendInvitation ? 4 : matchMemberCount}
+          matchMemberCount={journeyMatchMemberCount}
           withFriend={Boolean(userTicket.friendInvitation)}
           friendPhotoUrl={userTicket.friendInvitation?.photoUrl}
           sections={introDetailSections}
@@ -1028,7 +1029,7 @@ export function TicketStageContent({
           participantPhotoUrl={participantPhotoUrl}
           previewMatchPhotoUrls={previewMatchPhotoUrls}
           previewOtherMemberPhotoUrls={previewOtherMemberPhotoUrls}
-          matchMemberCount={userTicket.friendInvitation ? 4 : matchMemberCount}
+          matchMemberCount={journeyMatchMemberCount}
           withFriend={Boolean(userTicket.friendInvitation)}
           friendPhotoUrl={userTicket.friendInvitation?.photoUrl}
           sections={introDetailSections}
@@ -1050,7 +1051,7 @@ export function TicketStageContent({
       participantPhotoUrl={participantPhotoUrl}
       previewMatchPhotoUrls={previewMatchPhotoUrls}
       previewOtherMemberPhotoUrls={previewOtherMemberPhotoUrls}
-          matchMemberCount={userTicket.friendInvitation ? 4 : matchMemberCount}
+          matchMemberCount={journeyMatchMemberCount}
           withFriend={Boolean(userTicket.friendInvitation)}
           friendPhotoUrl={userTicket.friendInvitation?.photoUrl}
       sections={appliedDetailSections}

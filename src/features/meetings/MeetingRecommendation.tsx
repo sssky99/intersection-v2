@@ -4,7 +4,8 @@ import { normalizeFriendInvitationId } from "@/lib/friendInvitationLink";
 import { ApplicationPathChoice, FriendApplicationFlow } from "./FriendApplicationFlow";
 import { BlindDateInvitationFlow, BlindDateOfferList, blindDateCandidateDateLabel, blindDateDateLabel, shouldPlayBlindDateUnlock } from "@/features/blindDates/BlindDateInvitationFlow";
 import { PersonalTicketHeader } from "./PersonalTicketHeader";
-import { TicketDetailRevealHeader, meetingInvitationDisplayTitle } from "@/features/meetings/TicketDetailRevealHeader";
+import { TicketDetailRevealHeader } from "@/features/meetings/TicketDetailRevealHeader";
+import { meetingInvitationDisplayTitle } from "@/lib/ticketTitle";
 
 import { membershipApplicationLimitCount } from "@/lib/membershipApplicationCounter";
 
@@ -562,7 +563,7 @@ function DateApplicationOption({
       <span
         aria-hidden
         className={cn(
-          "relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[17px] border border-black/[0.06] bg-[#f1eee6] shadow-[0_5px_16px_rgba(24,24,20,0.05)]",
+          "relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[17px] border border-black/[0.06] bg-[#f1eee6] shadow-[0_5px_16px_rgba(24,24,20,0.05)] sm:h-[72px] sm:w-[72px]",
         )}
       >
         {thumbnail && (
@@ -586,7 +587,7 @@ function DateApplicationOption({
       <span
         className={cn(
           "min-w-0 flex-1",
-          canJoinWaitlist ? "pr-[108px]" : "pr-20",
+          canJoinWaitlist ? "pr-[100px]" : rejected || closed || application ? "pr-[68px]" : "pr-6",
         )}
       >
         <span className="block text-[12px] font-extrabold leading-5 tracking-[-0.025em] text-black/72">
@@ -594,8 +595,8 @@ function DateApplicationOption({
             ? `${schedule.month}월 ${schedule.day}일 ${schedule.weekdayLabel}`
             : ticket.date}
         </span>
-        <span className="mt-0.5 block truncate text-[15px] font-black leading-5 tracking-[-0.035em] text-black">
-          {ticket.title}
+        <span className="mt-0.5 block whitespace-pre-line break-keep text-[15px] font-black leading-5 tracking-[-0.035em] text-black [overflow-wrap:anywhere]">
+          {meetingInvitationDisplayTitle(ticket.title)}
         </span>
         <span
           className={cn(
@@ -1770,7 +1771,7 @@ function MeetingDateApplicationFlow({
             friendPhotoUrl={friendPhotoUrl}
             matchMemberCount={selectedTicket.previewInvitationRequired && selectedTicket.maxParticipantCount
               ? selectedTicket.maxParticipantCount - 1
-              : applicationPath === "friend" || hasSentFriendInvitation ? 4 : undefined}
+              : !selectedTicket.tableSize && (applicationPath === "friend" || hasSentFriendInvitation) ? 4 : undefined}
             previewMatchPhotoUrls={previewMatchPhotoUrls}
             previewOtherMemberPhotoUrls={previewOtherMemberPhotoUrls}
             sections={[
@@ -2358,7 +2359,7 @@ function ProgramListOption({
   onOpen: () => void;
 }) {
   const coverImage = ticketCoverImageUrl(ticket);
-  const singleLineTitle = ticket.title.replace(/\s+/g, " ").trim();
+  const displayTitle = meetingInvitationDisplayTitle(ticket.title);
   const applicationClosed = ticket.applicationClosed === true;
 
   return (
@@ -2370,7 +2371,7 @@ function ProgramListOption({
       onClick={onOpen}
       className="group relative w-full overflow-hidden border-b border-black/[0.075] px-5 py-[18px] text-left transition last:border-b-0 hover:bg-black/[0.018] disabled:cursor-default disabled:opacity-55"
     >
-      <span className="flex items-center justify-between gap-4">
+      <span className="flex items-center justify-between gap-2.5 sm:gap-4">
         {coverImage && <img src={coverImage} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />}
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5 truncate text-[11px] font-bold tracking-[-0.02em] text-black/90">
@@ -2381,10 +2382,10 @@ function ProgramListOption({
             <span className="truncate">{application?.region || ticket.area}</span>
           </span>
           <span
-            title={singleLineTitle}
-            className="mt-1.5 block truncate whitespace-nowrap text-[17px] font-black leading-6 tracking-[-0.04em] text-black"
+            title={ticket.title}
+            className="mt-1.5 block whitespace-pre-line break-keep text-[15px] font-black leading-[1.35] tracking-[-0.035em] text-black [overflow-wrap:anywhere] sm:text-base"
           >
-            {singleLineTitle}
+            {displayTitle}
           </span>
           {(applicationClosed || application) && (
             <span className="mt-2 inline-flex rounded-full bg-black/[0.055] px-2 py-0.5 text-[9px] font-black text-black/48">

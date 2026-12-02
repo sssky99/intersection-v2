@@ -241,6 +241,7 @@ export function FriendJourneyPreview({ ticket, participantPhotoUrl, friendPhotoU
   friendPhotoUrl?: string | null;
 }) {
   const photos = randomMemberPhotoUrls(ticket);
+  const companionCount = ticket.tableSize ? ticket.tableSize - 1 : defaultMatchMemberCount;
   return (
     <section className="my-7">
       <h2 className="mb-5 text-sm font-bold">여정 미리보기</h2>
@@ -253,9 +254,9 @@ export function FriendJourneyPreview({ ticket, participantPhotoUrl, friendPhotoU
         }))}
         participantPhotoUrl={participantPhotoUrl}
         withFriend
-        matchMemberCount={4}
-        previewMatchPhotoUrls={photos.slice(0, 4)}
-        previewOtherMemberPhotoUrls={photos.slice(defaultMatchMemberCount, defaultMatchMemberCount + 6)}
+        matchMemberCount={companionCount}
+        previewMatchPhotoUrls={photos.slice(0, companionCount)}
+        previewOtherMemberPhotoUrls={photos.slice(companionCount, companionCount + 6)}
         showFeedbackTime={false}
         showJoinCountdown={false}
         showActivityTimes={false}
@@ -297,7 +298,7 @@ export function TicketDetailContent({
   footer?: ReactNode;
 }) {
   const randomPreviewPhotoUrls = randomMemberPhotoUrls(ticket);
-  const matchMemberCount = memberCount ?? (ticket.coverImageUrl && ticket.maxParticipantCount
+  const matchMemberCount = memberCount ?? (ticket.tableSize ? ticket.tableSize - 1 : undefined) ?? (ticket.coverImageUrl && ticket.maxParticipantCount
     ? Math.min(defaultMatchMemberCount, Math.max(0, ticket.maxParticipantCount - 1))
     : undefined);
   const useSamplePhotos = memberCount === undefined || withFriend || ticket.previewInvitationRequired === true;
@@ -478,10 +479,13 @@ export function TicketCoursePanel({
   showActivityTimes?: boolean;
 }) {
   const [mapStepIndex, setMapStepIndex] = useState<number | null>(null);
+  const friendAtTable = Boolean(withFriend && ticket.tableSize);
   const fallbackPhotos = variant === "default" ? randomMemberPhotoUrls(ticket) : [];
   const matchPhotoSlots = Array.from(
     { length: matchMemberCount ?? defaultMatchMemberCount },
-    (_, index) => previewMatchPhotoUrls[index]?.trim() || (fallbackPhotos.length ? fallbackPhotos[index % fallbackPhotos.length] : ""),
+    (_, index) => friendAtTable && index === 0
+      ? friendPhotoUrl ?? ""
+      : previewMatchPhotoUrls[index]?.trim() || (fallbackPhotos.length ? fallbackPhotos[index % fallbackPhotos.length] : ""),
   );
   const [matchSheetOpen, setMatchSheetOpen] = useState(false);
   const [blindDateMapPlace, setBlindDateMapPlace] =
@@ -623,6 +627,7 @@ export function TicketCoursePanel({
             <JourneyPeoplePanel
               friendPhotoUrl={friendPhotoUrl}
               withFriend={withFriend}
+              friendAtTable={friendAtTable}
               stepIndex={index}
               keepDinnerGroup={ticket.groupActivity === false}
               participantPhotoUrl={participantPhotoUrl}
@@ -653,6 +658,7 @@ export function TicketCoursePanel({
             steps={steps}
             participantPhotoUrl={participantPhotoUrl}
             matchPhotoUrls={matchPhotoSlots}
+            friendAtTable={friendAtTable}
             otherMemberPhotoUrls={previewOtherMemberPhotoUrls.slice(0, 6)}
             matchMemberCount={matchMemberCount}
             onClose={() => setMatchSheetOpen(false)}
@@ -1075,6 +1081,7 @@ function participantArrivalStatusLabel(
 
 function JourneyPeoplePanel({
   stepIndex,
+  friendAtTable = false,
   keepDinnerGroup = false,
   participantPhotoUrl,
   withFriend = false,
@@ -1088,6 +1095,7 @@ function JourneyPeoplePanel({
   onOpenMatches,
 }: {
   stepIndex: number;
+  friendAtTable?: boolean;
   keepDinnerGroup?: boolean;
   participantPhotoUrl?: string | null;
   friendPhotoUrl?: string | null;
@@ -1171,7 +1179,7 @@ function JourneyPeoplePanel({
         <JourneyAvatarStack
           tone="warm"
           photoUrls={[
-            ...previewMatchPhotoUrls.slice(0, matchMemberCount ?? defaultMatchMemberCount),
+            ...previewMatchPhotoUrls.slice(friendAtTable ? 1 : 0, matchMemberCount ?? defaultMatchMemberCount),
             ...(withFriend
               ? [friendPhotoUrl ?? "", participantPhotoUrl ?? ""]
               : participantPhotoUrl ? [participantPhotoUrl] : []),
@@ -1197,6 +1205,7 @@ function JourneyPeoplePanel({
 }
 
 function MatchMembersSheet({
+  friendAtTable = false,
   ticket,
   steps,
   participantPhotoUrl,
@@ -1209,6 +1218,7 @@ function MatchMembersSheet({
   steps: NonNullable<GatheringTicket["courseSteps"]>;
   participantPhotoUrl?: string | null;
   matchPhotoUrls: string[];
+  friendAtTable?: boolean;
   otherMemberPhotoUrls: string[];
   matchMemberCount?: number;
   onClose: () => void;
@@ -1322,7 +1332,7 @@ function MatchMembersSheet({
                     key={`${index}:${photoUrl}`}
                     type="button"
                     onClick={() => setNoticeOpen(true)}
-                    aria-label={`매칭 멤버 ${index + 1} 안내 보기`}
+                    aria-label={friendAtTable && index === 0 ? "내 친구 안내 보기" : `매칭 멤버 ${friendAtTable ? index : index + 1} 안내 보기`}
                     className="group flex min-w-0 flex-col items-center"
                   >
                     <span className="relative h-16 w-16 overflow-hidden rounded-full border border-black/10 bg-black/[0.04] shadow-[0_9px_22px_rgba(0,0,0,0.1)]">
@@ -1340,7 +1350,7 @@ function MatchMembersSheet({
                       <span className="absolute inset-0 bg-black/[0.12]" />
                     </span>
                     <span className="mt-2 text-[12px] font-bold text-black/48">
-                      매칭 {index + 1}
+                      {friendAtTable && index === 0 ? "내 친구" : `매칭 ${friendAtTable ? index : index + 1}`}
                     </span>
                   </button>
                 ))}
