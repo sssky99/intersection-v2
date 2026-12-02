@@ -21,7 +21,5 @@ export async function GET(request: Request) {
   if (!requestUser) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const userId = requestUser.userId;
-
-  return loadUserTickets(request, userId);
+  return loadUserTickets(request, requestUser.userId, !requestUser.readOnly);
 }

@@ -26,6 +26,7 @@ import {
   InteractionTicketCard,
   StoredTicketCard,
 } from "./TicketCards";
+import { withAppliedPersonalTickets } from "./appliedPersonalTickets";
 import { StoredTicketDetailView } from "./TicketProgress";
 
 export type TicketListItem =
@@ -75,7 +76,7 @@ export function shouldShowBlindDateTicket(offer: BlindDateUserOffer) {
 export function TicketListTab({
   readOnly,
   initialLoading,
-  tickets,
+  tickets: storedTickets,
   interactions,
   dateApplications,
   blindDateOffers,
@@ -119,7 +120,17 @@ export function TicketListTab({
   initialFeedbackParticipationId: string | null;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [selectedTicket, setSelectedTicket] = useState<UserTicket | null>(null);
+  const tickets = useMemo(
+    () => withAppliedPersonalTickets(storedTickets, dateApplications, [
+      ...interactions.map((row) => row.ticket),
+      ...availableTickets,
+    ]),
+    [storedTickets, dateApplications, interactions, availableTickets],
+  );
+  const [openedTicket, setSelectedTicket] = useState<UserTicket | null>(null);
+  const selectedTicket = openedTicket
+    ? tickets.find((item) => item.id === openedTicket.id) ?? openedTicket
+    : null;
   const [selectedApplicationTicket, setSelectedApplicationTicket] =
     useState<GatheringTicket | null>(null);
   const [

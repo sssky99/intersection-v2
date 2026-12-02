@@ -62,6 +62,14 @@ export function DeclinedTicketCard({
   );
 }
 
+function ticketCover(ticket: GatheringTicket) {
+  return {
+    appearance: ticket.privatePreviewImage ? "photo" : "minimal",
+    imageUrl: ticket.privatePreviewImage,
+    backgroundClassName: ticket.privatePreviewImage ? "scale-[1.16] blur-[16px]" : undefined,
+  } as const;
+}
+
 export function StoredTicketCard({
   userTicket,
   onOpen,
@@ -91,7 +99,7 @@ export function StoredTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        appearance="minimal"
+        {...ticketCover(ticket)}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -136,7 +144,7 @@ export function AssignedApplicationTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        appearance="minimal"
+        {...ticketCover(ticket)}
         date={application.meetingDate || ticket.date}
         time={application.meetingTime || ticket.time}
         location={`서울\n${ticket.area || application.region}`}
@@ -184,9 +192,7 @@ export function InteractionTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        appearance={ticket.privatePreviewImage ? "photo" : "minimal"}
-        imageUrl={ticket.privatePreviewImage}
-        backgroundClassName={ticket.privatePreviewImage ? "scale-[1.16] blur-[16px]" : undefined}
+        {...ticketCover(ticket)}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}

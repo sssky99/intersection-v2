@@ -4,6 +4,7 @@ import {
   formatTicketTimeLabel,
 } from "@/components/IntersectionTicketCard";
 import { NaverMapPreview } from "@/components/NaverMapPreview";
+import { PersonalTicketHeader } from "@/features/meetings/PersonalTicketHeader";
 import { ConversationCards } from "@/features/meetings/ConversationCards";
 import {
   TicketDetailContent,
@@ -76,6 +77,7 @@ export function StoredTicketDetailView({
   onProgressStepChange?: (step: TicketProgressViewStepKey) => void;
 }) {
   const ticket = userTicket.ticket;
+  const photo = ticket.privatePreviewImage;
   const matchedMembers = userTicket.members.filter((member) => !member.isSelf);
   const matchedMemberPhotoUrls = matchedMembers
     .map((member) => member.photoUrl?.trim())
@@ -86,7 +88,9 @@ export function StoredTicketDetailView({
     : previewMatchPhotoUrls;
   const displayedMatchMemberCount = hasAuthoritativeMembers
     ? matchedMembers.length
-    : undefined;
+    : ticket.previewInvitationRequired && ticket.maxParticipantCount
+      ? Math.max(0, ticket.maxParticipantCount - 1)
+      : undefined;
   const currentGroupMemberIds = new Set(
     userTicket.members.map((member) => member.id),
   );
@@ -162,35 +166,44 @@ export function StoredTicketDetailView({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="relative min-h-full overflow-hidden bg-[linear-gradient(180deg,#faf8f3_0%,#f7f4ee_48%,#f2eee6_100%)] px-5 pb-[calc(112px+env(safe-area-inset-bottom))] pt-[calc(72px+env(safe-area-inset-top))] text-[#24211d]"
+      className={cn(
+        "relative min-h-full overflow-hidden bg-[linear-gradient(180deg,#faf8f3_0%,#f7f4ee_48%,#f2eee6_100%)] px-5 pb-[calc(112px+env(safe-area-inset-bottom))] text-[#24211d]",
+        !photo && "pt-[calc(72px+env(safe-area-inset-top))]",
+      )}
     >
       <button
         type="button"
         onClick={onClose}
         aria-label="티켓 상세 닫기"
-        className="absolute left-4 top-[calc(14px+env(safe-area-inset-top))] z-30 flex h-10 w-10 items-center justify-center text-[#24211d]/58 transition hover:text-[#24211d]"
+        className={cn("absolute left-4 top-[calc(14px+env(safe-area-inset-top))] z-30 flex h-10 w-10 items-center justify-center text-[#24211d]/58 transition hover:text-[#24211d]", photo && "rounded-full bg-[#faf8f3]/85")}
       >
         <X size={18} aria-hidden />
       </button>
 
-      <motion.header
-        initial={{ y: "32vh" }}
+      <motion.div
+        initial={photo ? false : { y: "32vh" }}
         animate={{ y: 0 }}
         transition={{ duration: 0.62, ease: [0.22, 1, 0.36, 1] }}
-        className="px-10 text-center"
+        className={cn("text-center", !photo && "px-10")}
       >
-        <h1 className="font-ticket-latin whitespace-pre-line text-[30px] font-medium leading-[1.12] tracking-[-0.025em] text-[#24211d]">
-          {ticket.title}
-        </h1>
-        <p className="font-ticket-latin mt-4 text-[13px] font-medium text-[#24211d]/58">
-          {[
-            formatTicketDateLabel(ticket.date),
-            formatTicketTimeLabel(ticket.time),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          {ticket.area ? ` · 서울 ${ticket.area}` : ""}
-        </p>
+        {photo ? (
+          <PersonalTicketHeader ticket={ticket} image={photo} />
+        ) : (
+          <header>
+            <h1 className="font-ticket-latin whitespace-pre-line text-[30px] font-medium leading-[1.12] tracking-[-0.025em] text-[#24211d]">
+              {ticket.title}
+            </h1>
+            <p className="font-ticket-latin mt-4 text-[13px] font-medium text-[#24211d]/58">
+              {[
+                formatTicketDateLabel(ticket.date),
+                formatTicketTimeLabel(ticket.time),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              {ticket.area ? ` · 서울 ${ticket.area}` : ""}
+            </p>
+          </header>
+        )}
         <button
           type="button"
           aria-expanded={statusOpen}
@@ -204,7 +217,7 @@ export function StoredTicketDetailView({
             <ChevronDown size={13} aria-hidden />
           )}
         </button>
-      </motion.header>
+      </motion.div>
 
       <motion.article
         initial={{ opacity: 0, y: 28 }}
