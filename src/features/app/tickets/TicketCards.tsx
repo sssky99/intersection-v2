@@ -184,7 +184,8 @@ export function InteractionTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        appearance="minimal"
+        appearance={ticket.privatePreviewImage ? "photo" : "minimal"}
+        imageUrl={ticket.privatePreviewImage}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
