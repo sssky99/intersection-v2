@@ -1,5 +1,5 @@
 "use client";
-import { ticketCoverImageUrl } from "@/lib/ticketImages";
+import { useTicketPhoto } from "@/features/meetings/TicketPhotoExperiment";
 import { normalizeFriendInvitationId } from "@/lib/friendInvitationLink";
 import { ApplicationPathChoice, FriendApplicationFlow } from "./FriendApplicationFlow";
 import { BlindDateInvitationFlow, BlindDateOfferList, blindDateCandidateDateLabel, blindDateDateLabel, shouldPlayBlindDateUnlock } from "@/features/blindDates/BlindDateInvitationFlow";
@@ -521,7 +521,8 @@ function DateApplicationOption({
   onToggle: () => void;
   onWaitlist: () => void;
 }) {
-  const thumbnail = ticketCoverImageUrl(ticket) ?? ticket.imageUrl;
+  const photo = useTicketPhoto(ticket, "list");
+  const thumbnail = photo.hidden ? undefined : photo.imageUrl ?? ticket.imageUrl;
   const schedule = meetingDateSchedule(ticket.date);
   const canResumePayment =
     application?.status === "payment_pending";
@@ -531,6 +532,7 @@ function DateApplicationOption({
   return (
     <motion.button
       type="button"
+      ref={photo.ref}
       data-testid={`meeting-ticket-${ticket.id}`}
       aria-pressed={selected}
       disabled={
@@ -560,7 +562,7 @@ function DateApplicationOption({
         disabled && "cursor-default",
       )}
     >
-      <span
+      {!photo.hidden && <span
         aria-hidden
         className={cn(
           "relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[17px] border border-black/[0.06] bg-[#f1eee6] shadow-[0_5px_16px_rgba(24,24,20,0.05)] sm:h-[72px] sm:w-[72px]",
@@ -583,7 +585,7 @@ function DateApplicationOption({
             마감
           </span>
         )}
-      </span>
+      </span>}
       <span
         className={cn(
           "min-w-0 flex-1",
@@ -715,6 +717,7 @@ function MeetingDateApplicationFlow({
   const [selectedTicket, setSelectedTicket] = useState<GatheringTicket | null>(
     null,
   );
+  const detailPhoto = useTicketPhoto(selectedTicket, "detail");
   const [membershipSheetOpen, setMembershipSheetOpen] = useState(false);
   const [friendInvitationRefresh, setFriendInvitationRefresh] = useState(0);
   const [hasSentFriendInvitation, setHasSentFriendInvitation] = useState(false);
@@ -1714,7 +1717,7 @@ function MeetingDateApplicationFlow({
   }
 
   if (screen === "ticket" && selectedTicket) {
-    const coverImage = ticketCoverImageUrl(selectedTicket);
+    const coverImage = detailPhoto.imageUrl;
     const selectedEventClosed = selectedTicket.applicationClosed === true;
     const selectedTicketClosed =
       selectedEventClosed ||
@@ -1745,6 +1748,7 @@ function MeetingDateApplicationFlow({
             setError(null);
           }}
           disabled={saving}
+          ref={detailPhoto.ref}
           aria-label="이전으로"
           className={cn("absolute left-4 top-[calc(14px+env(safe-area-inset-top))] z-30 flex h-10 w-10 items-center justify-center text-[#24211d]/58 transition hover:text-[#24211d] disabled:opacity-40", coverImage && "rounded-full bg-[#faf8f3]/85")}
         >
@@ -2358,13 +2362,14 @@ function ProgramListOption({
   disabled: boolean;
   onOpen: () => void;
 }) {
-  const coverImage = ticketCoverImageUrl(ticket);
+  const { imageUrl: coverImage, ref } = useTicketPhoto(ticket, "list");
   const displayTitle = meetingInvitationDisplayTitle(ticket.title);
   const applicationClosed = ticket.applicationClosed === true;
 
   return (
     <motion.button
       type="button"
+      ref={ref}
       data-testid={`meeting-program-${ticket.id}`}
       disabled={disabled}
       whileTap={!disabled ? { scale: 0.985 } : undefined}

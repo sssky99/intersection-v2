@@ -1,5 +1,5 @@
 "use client";
-import { ticketCoverImageUrl } from "@/lib/ticketImages";
+import { useTicketPhoto } from "@/features/meetings/TicketPhotoExperiment";
 import {
   formatTicketDateLabel,
   formatTicketTimeLabel,
@@ -354,7 +354,7 @@ export function AssignedApplicationTicketDetailView({
   const [responding, setResponding] = useState(false);
   const [responseError, setResponseError] = useState<string | null>(null);
 
-  const photo = ticketCoverImageUrl(ticket);
+  const { imageUrl: photo, ref: detailRef } = useTicketPhoto(ticket, "detail");
   const matchMemberCount = ticket.previewInvitationRequired && ticket.maxParticipantCount
     ? ticket.maxParticipantCount - 1
     : undefined;
@@ -385,6 +385,7 @@ export function AssignedApplicationTicketDetailView({
         type="button"
         onClick={onClose}
         disabled={responding}
+        ref={detailRef}
         aria-label="티켓 상세 닫기"
         className={cn(
           "absolute left-4 top-[calc(14px+env(safe-area-inset-top))] z-30 flex h-10 w-10 items-center justify-center text-[#24211d]/58 transition hover:text-[#24211d]",
