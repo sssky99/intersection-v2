@@ -50,7 +50,7 @@ export function DeclinedTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket)}
+        {...ticketCover(ticket, "strong")}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -63,9 +63,9 @@ export function DeclinedTicketCard({
   );
 }
 
-function ticketCover(ticket: GatheringTicket, state: "default" | "applied" = "default") {
+function ticketCover(ticket: GatheringTicket, blur: "soft" | "strong" = "soft") {
   const imageUrl = ticketCoverImageUrl(ticket);
-  const backgroundClassName = state === "applied"
+  const backgroundClassName = blur === "soft"
     ? "scale-[1.04] blur-[2px]"
     : "scale-[1.16] blur-[16px]";
   return {
@@ -104,7 +104,7 @@ export function StoredTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket, "applied")}
+        {...ticketCover(ticket)}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -149,7 +149,7 @@ export function AssignedApplicationTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket, "applied")}
+        {...ticketCover(ticket)}
         date={application.meetingDate || ticket.date}
         time={application.meetingTime || ticket.time}
         location={`서울\n${ticket.area || application.region}`}
@@ -197,7 +197,7 @@ export function InteractionTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket, applicationComplete ? "applied" : "default")}
+        {...ticketCover(ticket, applicationComplete || showsDeadline ? "soft" : "strong")}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
