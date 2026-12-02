@@ -50,7 +50,7 @@ export function DeclinedTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket, "strong")}
+        {...ticketCover(ticket)}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -63,15 +63,11 @@ export function DeclinedTicketCard({
   );
 }
 
-function ticketCover(ticket: GatheringTicket, blur: "soft" | "strong" = "soft") {
+function ticketCover(ticket: GatheringTicket) {
   const imageUrl = ticketCoverImageUrl(ticket);
-  const backgroundClassName = blur === "soft"
-    ? "scale-[1.04] blur-[2px]"
-    : "scale-[1.16] blur-[16px]";
   return {
     appearance: imageUrl ? "photo" : "minimal",
     imageUrl,
-    backgroundClassName: imageUrl ? backgroundClassName : undefined,
   } as const;
 }
 
@@ -197,7 +193,7 @@ export function InteractionTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        {...ticketCover(ticket, applicationComplete || showsDeadline ? "soft" : "strong")}
+        {...ticketCover(ticket)}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
