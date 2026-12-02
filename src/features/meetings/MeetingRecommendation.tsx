@@ -2,6 +2,7 @@
 import { normalizeFriendInvitationId } from "@/lib/friendInvitationLink";
 import { ApplicationPathChoice, FriendApplicationFlow } from "./FriendApplicationFlow";
 import { BlindDateInvitationFlow, BlindDateOfferList, blindDateCandidateDateLabel, blindDateDateLabel, shouldPlayBlindDateUnlock } from "@/features/blindDates/BlindDateInvitationFlow";
+import { PersonalTicketHeader } from "./PersonalTicketHeader";
 import { TicketDetailRevealHeader, meetingInvitationDisplayTitle } from "@/features/meetings/TicketDetailRevealHeader";
 
 import { membershipApplicationLimitCount } from "@/lib/membershipApplicationCounter";
@@ -20,6 +21,7 @@ import {
   meetingDateApplicationDates,
   meetingDateLabel,
   meetingDateSchedule,
+  meetingDateApplicationMatchesTicket,
   type MeetingDateApplication
 } from "@/lib/meetingDateApplications";
 import { membershipPlanAmounts } from "@/lib/membershipPlans";
@@ -271,7 +273,7 @@ function mergeDateApplications(
   const merged = new Map<string, MeetingDateApplication>();
 
   applicationGroups.flat().forEach((application) => {
-    merged.set(application.meetingDate, application);
+    merged.set(application.eventId ?? application.assignedTicketInstanceId ?? application.meetingDate, application);
   });
 
   return Array.from(merged.values()).sort((left, right) =>
@@ -702,6 +704,9 @@ function MeetingDateApplicationFlow({
   const [suppressProgramMorph, setSuppressProgramMorph] = useState(false);
   const [applications, setApplications] = useState<MeetingDateApplication[]>([]);
   const [availableTickets, setAvailableTickets] = useState<GatheringTicket[]>([]);
+  const friendTickets = availableTickets.filter((ticket) => !ticket.previewInvitationRequired);
+  const displayedTickets = applicationPath === "friend" ? friendTickets : availableTickets;
+  const handledInboxAccept = useRef<number | null>(null);
   const [availableTicketsLoading, setAvailableTicketsLoading] = useState(true);
   const [feeConfirmationTicket, setFeeConfirmationTicket] = useState<GatheringTicket | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<GatheringTicket | null>(
@@ -713,7 +718,7 @@ function MeetingDateApplicationFlow({
   useEffect(() => {
     setFriendPhotoUrl(null);
     setHasSentFriendInvitation(false);
-    if (!active || screen !== "ticket" || !selectedTicket?.id) return;
+    if (!active || screen !== "ticket" || !selectedTicket?.id || selectedTicket.previewInvitationRequired) return;
     if (receivedInvitation?.eventId === selectedTicket.id) {
       setHasSentFriendInvitation(true);
       setFriendPhotoUrl(receivedInvitation.photoUrl);
@@ -982,6 +987,11 @@ function MeetingDateApplicationFlow({
   const applicationByDate = new Map(
     applications.map((application) => [application.meetingDate, application]),
   );
+  const applicationForTicket = (ticket: GatheringTicket) =>
+    applications.find((application) => meetingDateApplicationMatchesTicket(application, ticket.id)) ??
+    (!ticket.previewInvitationRequired
+      ? applications.find((application) => !application.eventId && !application.assignedTicketInstanceId && application.meetingDate === ticket.date)
+      : undefined) ?? null;
   const resumeDate = searchParams.get("resumeDate");
   const requestedMeetingEventId = searchParams.get("event")?.trim() || null;
   const activeBlindDateOffers = blindDateOffers.filter(
@@ -1225,6 +1235,7 @@ function MeetingDateApplicationFlow({
     }
 
     handledMeetingEventDeepLinkRef.current = requestedMeetingEventId;
+    if (ticket.previewInvitationRequired) setApplicationPath("solo");
     void recordTicketInteraction(ticket, "open", { keepalive: true });
     setMembershipSheetOpen(false);
     setSelectedTicket(ticket);
@@ -1267,7 +1278,7 @@ function MeetingDateApplicationFlow({
   };
 
   useEffect(() => {
-    if (!active || !ticketAcceptRequestId || !ticketAcceptRequestTicketId) {
+    if (!active || !ticketAcceptRequestId || !ticketAcceptRequestTicketId || handledInboxAccept.current === ticketAcceptRequestId) {
       return;
     }
     const ticket = availableTickets.find(
@@ -1275,10 +1286,14 @@ function MeetingDateApplicationFlow({
     );
     if (!ticket) return;
 
+    handledInboxAccept.current = ticketAcceptRequestId;
+    if (ticket.previewInvitationRequired) setApplicationPath("solo");
     setSelectedTicket(ticket);
     setError(null);
     setScreen("ticket");
-    acceptTicket(ticket);
+    if (!ticket.applicationClosed && ticket.date >= today && !isMeetingDateClosed(ticket.date)) {
+      acceptTicket(ticket);
+    }
 
     onTicketAcceptRequestHandled?.();
   }, [
@@ -1408,17 +1423,10 @@ function MeetingDateApplicationFlow({
         }
 
         setApplications((current) => {
-          const next = new Map(
-            [...current, ...applicationData.applications!].map(
-              (application) => [application.meetingDate, application],
-            ),
-          );
-          return Array.from(next.values()).sort((left, right) =>
-            left.meetingDate.localeCompare(right.meetingDate),
-          );
+          return mergeDateApplications(current, applicationData.applications!);
         });
 
-        await sendFriendInvitation(applicationData.applications, ticket?.id);
+        if (!ticket?.previewInvitationRequired) await sendFriendInvitation(applicationData.applications, ticket?.id);
 
         if (applicationData.membershipCovered) {
           if (ticket) {
@@ -1567,7 +1575,7 @@ function MeetingDateApplicationFlow({
           onDateApplicationsChange?.(next);
           return next;
         });
-        await sendFriendInvitation(data.applications, ticket.id);
+        if (!ticket.previewInvitationRequired) await sendFriendInvitation(data.applications, ticket.id);
         checkoutUrl = data.checkoutUrl ?? oneTimeTicketStoreUrl;
       } else {
         const now = new Date().toISOString();
@@ -1703,6 +1711,7 @@ function MeetingDateApplicationFlow({
   }
 
   if (screen === "ticket" && selectedTicket) {
+    const privateImage = selectedTicket.privatePreviewImage;
     const selectedEventClosed = selectedTicket.applicationClosed === true;
     const selectedTicketClosed =
       selectedEventClosed ||
@@ -1717,7 +1726,8 @@ function MeetingDateApplicationFlow({
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
         className={cn(
-          "relative min-h-full overflow-hidden bg-[linear-gradient(180deg,#faf8f3_0%,#f7f4ee_48%,#f2eee6_100%)] px-5 pb-[calc(88px+env(safe-area-inset-bottom))] pt-[calc(72px+env(safe-area-inset-top))] text-[#24211d]",
+          "relative min-h-full overflow-hidden bg-[linear-gradient(180deg,#faf8f3_0%,#f7f4ee_48%,#f2eee6_100%)] px-5 pb-[calc(88px+env(safe-area-inset-bottom))] text-[#24211d]",
+          !privateImage && "pt-[calc(72px+env(safe-area-inset-top))]",
           embedded ? "min-h-full" : "min-h-dvh md:min-h-[calc(100dvh-32px)]",
         )}
       >
@@ -1733,15 +1743,17 @@ function MeetingDateApplicationFlow({
           }}
           disabled={saving}
           aria-label="이전으로"
-          className="absolute left-4 top-[calc(14px+env(safe-area-inset-top))] z-30 flex h-10 w-10 items-center justify-center text-[#24211d]/58 transition hover:text-[#24211d] disabled:opacity-40"
+          className={cn("absolute left-4 top-[calc(14px+env(safe-area-inset-top))] z-30 flex h-10 w-10 items-center justify-center text-[#24211d]/58 transition hover:text-[#24211d] disabled:opacity-40", privateImage && "rounded-full bg-[#faf8f3]/85")}
         >
           <X size={18} aria-hidden />
         </button>
 
+        {privateImage ? <PersonalTicketHeader ticket={selectedTicket} image={privateImage} /> : (
         <TicketDetailRevealHeader
           title={selectedTicket.title}
           meta={`${meetingDateLabel(selectedTicket.date)} · ${formatTicketTimeLabel(selectedTicket.time)} · ${seoulAreaLabel(selectedTicket.area)}`}
         />
+        )}
 
         <motion.div
           initial={{ opacity: 0, y: 28 }}
@@ -1752,9 +1764,11 @@ function MeetingDateApplicationFlow({
           <TicketDetailContent
             ticket={selectedTicket}
             participantPhotoUrl={profilePhotoUrl}
-            withFriend={applicationPath === "friend" || hasSentFriendInvitation}
+            withFriend={!selectedTicket.previewInvitationRequired && (applicationPath === "friend" || hasSentFriendInvitation)}
             friendPhotoUrl={friendPhotoUrl}
-            matchMemberCount={applicationPath === "friend" || hasSentFriendInvitation ? 4 : undefined}
+            matchMemberCount={selectedTicket.previewInvitationRequired && selectedTicket.maxParticipantCount
+              ? selectedTicket.maxParticipantCount - 1
+              : applicationPath === "friend" || hasSentFriendInvitation ? 4 : undefined}
             previewMatchPhotoUrls={previewMatchPhotoUrls}
             previewOtherMemberPhotoUrls={previewOtherMemberPhotoUrls}
             sections={[
@@ -1915,7 +1929,7 @@ function MeetingDateApplicationFlow({
         ) : screen === "dates" && (applicationPath === null || (applicationPath === "friend" && !friendPhone)) ? (
           <motion.div key="application-path" className="flex flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             {applicationPath === "friend" ? <FriendApplicationFlow
-              previewTicket={availableTickets[0]}
+              previewTicket={friendTickets[0]}
               participantPhotoUrl={profilePhotoUrl}
               onContinue={(phone) => { setFriendPhotoUrl(null); setFriendPhone(phone); }}
               onBack={() => setApplicationPath(null)}
@@ -1937,7 +1951,8 @@ function MeetingDateApplicationFlow({
             </p>
             <div className="mt-7 divide-y divide-black/8 border-y border-black/10">
               {submittedDates.map((date) => {
-                const schedule = meetingDateSchedule(date)!;
+                const event = selectedTicket?.date === date ? selectedTicket : null;
+                const time = event ? formatTicketTimeLabel(event.time) : meetingDateSchedule(date)?.timeLabel;
                 return (
                   <div
                     key={date}
@@ -1948,7 +1963,7 @@ function MeetingDateApplicationFlow({
                         {meetingDateLabel(date)}
                       </p>
                       <p className="mt-1 text-[11px] font-semibold text-black/42">
-                        {schedule.timeLabel} · {MEETING_DATE_REGION}
+                        {time} · {event ? seoulAreaLabel(event.area) : MEETING_DATE_REGION}
                       </p>
                     </div>
                     <p className="text-sm font-black text-black">신청 완료</p>
@@ -1998,13 +2013,13 @@ function MeetingDateApplicationFlow({
               </div>
 
               <div className="overflow-hidden rounded-[21px] border border-black/[0.07] bg-[#faf8f2]">
-                {availableTickets.map((ticket) => (
+                {displayedTickets.map((ticket) => (
                   <DateApplicationOption
                     key={ticket.id}
                     ticket={ticket}
                     rejected={Boolean(ticket.rejected)}
                     selected={false}
-                    application={applicationByDate.get(ticket.date) ?? null}
+                    application={applicationForTicket(ticket)}
                     closed={
                       ticket.applicationClosed === true ||
                       ticket.date < today ||
@@ -2025,7 +2040,7 @@ function MeetingDateApplicationFlow({
                     티켓을 불러오는 중...
                   </div>
                 )}
-                {!availableTicketsLoading && availableTickets.length === 0 && (
+                {!availableTicketsLoading && displayedTickets.length === 0 && (
                   <p className="px-5 py-10 text-center text-sm font-semibold leading-6 text-black/42">
                     지금 확인할 수 있는 티켓이 없어요.
                   </p>
@@ -2080,13 +2095,13 @@ function MeetingDateApplicationFlow({
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2.5 overflow-hidden">
-              {availableTickets.map((ticket) => (
+              {displayedTickets.map((ticket) => (
                 <DateApplicationOption
                   key={ticket.id}
                   ticket={ticket}
                   rejected={Boolean(ticket.rejected)}
                   selected={false}
-                  application={applicationByDate.get(ticket.date) ?? null}
+                  application={applicationForTicket(ticket)}
                   closed={
                     ticket.applicationClosed === true ||
                     ticket.date < today ||
@@ -2213,7 +2228,7 @@ function MeetingDateApplicationFlow({
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/15 border-t-black/55" />
                   참여 가능한 모임을 확인하는 중...
                 </div>
-              ) : availableTickets.length > 0 ? (
+              ) : displayedTickets.length > 0 ? (
                 <motion.div
                   layoutId={suppressProgramMorph ? undefined : "program-selection-panel"}
                   className="w-full overflow-hidden rounded-[25px] border border-[#d0cbbc]/70 bg-[linear-gradient(145deg,#fbf9f4_0%,#f5f1e9_100%)] shadow-[0_14px_32px_rgba(66,57,44,0.08)]"
@@ -2226,7 +2241,7 @@ function MeetingDateApplicationFlow({
                     </div>
                   </header>
                   <ProgramScheduleList>
-                    {availableTickets.map((ticket, index) => (
+                    {displayedTickets.map((ticket, index) => (
                       <motion.div
                         key={ticket.id}
                         initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
@@ -2239,7 +2254,7 @@ function MeetingDateApplicationFlow({
                       >
                         <ProgramListOption
                           ticket={ticket}
-                          application={applicationByDate.get(ticket.date) ?? null}
+                          application={applicationForTicket(ticket)}
                           disabled={saving}
                           onOpen={() => openTicket(ticket)}
                         />

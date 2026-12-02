@@ -61,3 +61,56 @@ describe("application resubmission", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("personal event applications", () => {
+  const event = { id: "private-event", event_date: "2026-12-05", starts_at: "18:00", region: "잠실" };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-02T01:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each(["recipient", "other-member"])("checks the invitation for the signed-in %s before saving", async (viewer) => {
+    mocks.auth.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: viewer } } }) } });
+    const rpc = vi.fn(async (_name, args) => ({
+      data: args.p_user_id === "recipient" && args.p_event_id === event.id ? [event] : [],
+      error: null,
+    }));
+    const inserted: Record<string, unknown>[] = [];
+    mocks.admin.mockReturnValue({
+      rpc,
+      from: (table: string) => {
+        let writing = false;
+        const q = {
+          select: () => q, eq: () => q, in: () => q,
+          maybeSingle: async () => ({
+            data: table === "profiles" ? { membership_status: "active", membership_start_date: "2026-09-01", membership_end_date: "2026-12-31" } : null,
+            error: null,
+          }),
+          insert: (rows: Record<string, unknown>[]) => {
+            inserted.push(...rows);
+            writing = true;
+            return q;
+          },
+          returns: async () => ({ data: writing ? [{ ...inserted[0], id: 42 }] : [], error: null }),
+        };
+        return q;
+      },
+    });
+    const { POST } = await import("./route");
+    const response = await POST(new NextRequest("http://localhost/api/meeting-date-applications", {
+      method: "POST", body: JSON.stringify({ dates: [event.event_date], eventId: event.id, userId: "recipient", prepareCheckout: true }),
+    }));
+    expect(rpc).toHaveBeenCalledWith("member_application_ticket_access", {
+      p_user_id: viewer, p_event_id: event.id, p_include_image: false,
+    });
+    if (viewer === "recipient") {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ membershipCovered: true, applications: [{ eventId: event.id }] });
+      expect(inserted).toMatchObject([{ user_id: viewer, event_id: event.id, meeting_time: "18:00", status: "waitlisted", deposit_amount: 0 }]);
+    } else {
+      expect(response.status).toBe(404);
+      expect(inserted).toHaveLength(0);
+    }
+  });
+});

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requestUserId } from "@/lib/adminUserView";
 import {
   getAvailableMeetingTickets,
+  getMemberApplicationEvents,
+  toMemberApplicationTicket,
   getRejectedMeetingTickets,
 } from "@/lib/publicTicketPreview";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -22,6 +24,7 @@ async function requestContext(
       ? {
           admin: createAdminClient(),
           userId: null,
+          isAccountSession: false,
           includeTestOnly: false,
           recommendationProfileReady: true,
         }
@@ -39,6 +42,7 @@ async function requestContext(
   return {
     admin,
     userId: requestUser.userId,
+    isAccountSession: !requestUser.readOnly,
     includeTestOnly: profile?.is_test_participant === true,
     recommendationProfileReady: true,
   };
@@ -58,7 +62,7 @@ export async function GET(request: Request) {
     }
 
     const view = new URL(request.url).searchParams.get("view");
-    const tickets = await (view === "declined"
+    const ordinary = view === "declined"
       ? context.userId
         ? getRejectedMeetingTickets({
             userId: context.userId,
@@ -68,10 +72,20 @@ export async function GET(request: Request) {
       : getAvailableMeetingTickets({
           userId: context.userId,
           includeTestOnly: context.includeTestOnly,
-        }));
+        });
+    const [ordinaryTickets, invitations] = await Promise.all([
+      ordinary,
+      context.userId && context.isAccountSession
+        ? getMemberApplicationEvents(context.admin, context.userId, { includeImage: true })
+        : [],
+    ]);
+    const privateTickets = invitations
+      .filter((row) => view !== "declined" || row.rejected)
+      .map(toMemberApplicationTicket);
+    const tickets = [...privateTickets, ...ordinaryTickets];
     return NextResponse.json(
       { tickets, view: view === "declined" ? "declined" : "available" },
-      { headers: { "Cache-Control": "private, no-store" } },
+      { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } },
     );
   } catch (error) {
     console.error("Available tickets load failed:", error);
@@ -85,7 +99,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const context = await requestContext();
-    if (!context) {
+    if (!context?.userId || !context.isAccountSession) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     if (!context.recommendationProfileReady) {
@@ -113,11 +127,14 @@ export async function POST(request: Request) {
       .in("visibility", allowedVisibilities)
       .maybeSingle<{ id: string }>();
     if (eventError && eventError.code !== "PGRST205") throw eventError;
-    if (event) {
+    const invitedEvent = !event && !eventError
+      ? (await getMemberApplicationEvents(context.admin, context.userId, { eventId: body.ticketInstanceId }))[0]
+      : undefined;
+    if (event || invitedEvent) {
       const { error: rejectionError } = await context.admin
         .from("meeting_event_rejections")
         .upsert(
-          { event_id: event.id, user_id: context.userId },
+          { event_id: body.ticketInstanceId, user_id: context.userId },
           { onConflict: "event_id,user_id" },
         );
       if (rejectionError) throw rejectionError;

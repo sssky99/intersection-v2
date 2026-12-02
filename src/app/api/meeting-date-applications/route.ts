@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getMemberApplicationEvents } from "@/lib/publicTicketPreview";
 import { requestUserId } from "@/lib/adminUserView";
 import {
   MEETING_DATE_REGION,
@@ -400,10 +401,14 @@ export async function POST(request: NextRequest) {
     if (error) {
       return NextResponse.json({ error: "선택한 행사를 확인하지 못했어요." }, { status: 500 });
     }
-    if (!data) {
+    try {
+      selectedEvent = data ?? (await getMemberApplicationEvents(admin, user.id, { eventId: requestedEventId }))[0] ?? null;
+    } catch {
+      return NextResponse.json({ error: "개인 초대 정보를 확인하지 못했어요." }, { status: 500 });
+    }
+    if (!selectedEvent) {
       return NextResponse.json({ error: "선택한 행사를 찾지 못했어요." }, { status: 404 });
     }
-    selectedEvent = data;
   }
   const dates = requestedMeetingApplicationDates(body.dates, todayInKst(), {
     ticketInstanceProvided: ticketInstanceId !== null || selectedEvent !== null,
