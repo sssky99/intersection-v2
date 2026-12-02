@@ -27,12 +27,19 @@ describe("my tickets access boundary", () => {
     expect(mocks.read).not.toHaveBeenCalled();
   });
   it("uses the verified identity even if a different user is in the query", async () => {
-    mocks.identity.mockResolvedValue({ userId: "verified" });
+    mocks.identity.mockResolvedValue({ userId: "verified", readOnly: false });
     mocks.read.mockResolvedValue(Response.json({ tickets: [] }));
     const request = new Request(
       "http://localhost/api/meetings/my-tickets?userId=someone-else&limit=3",
     );
     expect((await GET(request)).status).toBe(200);
-    expect(mocks.read).toHaveBeenCalledWith(request, "verified");
+    expect(mocks.read).toHaveBeenCalledWith(request, "verified", true);
+  });
+  it("excludes personal invitations in read-only account views", async () => {
+    mocks.identity.mockResolvedValue({ userId: "verified", readOnly: true });
+    mocks.read.mockResolvedValue(Response.json({ tickets: [] }));
+    const request = new Request("http://localhost/api/meetings/my-tickets");
+    await GET(request);
+    expect(mocks.read).toHaveBeenCalledWith(request, "verified", false);
   });
 });

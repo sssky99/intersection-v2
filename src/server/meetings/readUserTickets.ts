@@ -4,7 +4,7 @@ import { attachFriendTickets } from "./friendTickets";
 import { normalizeProfileGender } from "@/lib/meetingAtmosphere";
 import { visibleMeetingDateApplicationInstanceId } from "@/lib/meetingDateApplications";
 import { meetingFeedbackWindow } from "@/lib/meetingOperations";
-import { getMeetingTicketsByEventIds } from "@/lib/publicTicketPreview";
+import { getMeetingTicketsByEventIds, getMemberApplicationEvents } from "@/lib/publicTicketPreview";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchTicketGroupContext } from "@/lib/ticketGroupContext";
 import { fetchGroupStageLocationsByInstance } from "@/server/meetings/operations";
@@ -311,13 +311,14 @@ export function ticketsResponse(
     },
     {
       headers: {
-        "Cache-Control": "private, max-age=15, stale-while-revalidate=45",
+        "Cache-Control": "private, no-store",
+        Vary: "Cookie",
       },
     },
   );
 }
 
-export async function loadUserTickets(request: Request, userId: string) {
+export async function loadUserTickets(request: Request, userId: string, isAccountSession: boolean) {
   const pagination = userTicketsPagination(request);
   const previewRevealRequested =
     new URL(request.url).searchParams.get("previewReveal") === "1";
@@ -385,11 +386,27 @@ export async function loadUserTickets(request: Request, userId: string) {
       );
     });
     const applicationEventTickets = await getMeetingTicketsByEventIds(
-      unique(pendingApplicationRows.map((application) => application.event_id)),
+      unique(applicationRows.map((application) => application.event_id)),
     );
     const applicationEventTicketMap = new Map(
       applicationEventTickets.map((ticket) => [ticket.id, ticket]),
     );
+    const personalEvents = new Set(applicationEventTickets.filter((ticket) => ticket.previewInvitationRequired).map((ticket) => ticket.id));
+    const invitedEvents = isAccountSession && personalEvents.size
+      ? await getMemberApplicationEvents(supabase, userId, { includeImage: true })
+      : [];
+    const coversByEvent = new Map(invitedEvents.map((event) => [event.id, event.private_image]));
+    const eventBySource = new Map<string, string>();
+    for (const application of applicationRows) {
+      if (!application.event_id || !personalEvents.has(application.event_id)) continue;
+      eventBySource.set(`application:${application.id}`, application.event_id);
+      if (application.ticket_participation_id != null) {
+        eventBySource.set(String(application.ticket_participation_id), application.event_id);
+      }
+      if (application.assigned_ticket_instance_id) {
+        eventBySource.set(application.assigned_ticket_instance_id, application.event_id);
+      }
+    }
     const applicationWaitlistRows: WaitlistRow[] = pendingApplicationRows
       .map((application): WaitlistRow | null => {
         const eventTicket = application.event_id
@@ -422,7 +439,12 @@ export async function loadUserTickets(request: Request, userId: string) {
         };
       })
       .filter((row): row is WaitlistRow => Boolean(row));
-    const waitlistRows = [...persistedWaitlistRows, ...applicationWaitlistRows];
+    const personalEventFor = (row: WaitlistRow) =>
+      eventBySource.get(String(row.id)) ?? eventBySource.get(row.ticket_instance_id ?? "") ??
+      (row.ticket_snapshot?.previewInvitationRequired ? row.ticket_snapshot.id : undefined);
+    const waitlistRows = [...persistedWaitlistRows, ...applicationWaitlistRows].filter((row) =>
+      isAccountSession || !personalEventFor(row),
+    );
     const participationCount = waitlistRows.filter((row) =>
       ["completed", "feedback_done"].includes(row.status),
     ).length;
@@ -799,6 +821,11 @@ export async function loadUserTickets(request: Request, userId: string) {
             : (row.ticket_snapshot?.startsFromStageSequence ?? 1),
         );
         if (!ticket) return null;
+        const personalEventId = personalEventFor(row);
+        if (personalEventId) {
+          ticket.previewInvitationRequired = true;
+          ticket.privatePreviewImage = coversByEvent.get(personalEventId) ?? undefined;
+        }
         const eventOptions = instanceId ? eventOptionsByInstance.get(instanceId) : undefined;
         Object.assign(ticket, eventOptions ?? readMeetingEventOptions(row.ticket_snapshot));
 
