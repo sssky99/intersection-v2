@@ -1,4 +1,5 @@
 "use client";
+import { ticketCoverImageUrl } from "@/lib/ticketImages";
 import { normalizeFriendInvitationId } from "@/lib/friendInvitationLink";
 import { ApplicationPathChoice, FriendApplicationFlow } from "./FriendApplicationFlow";
 import { BlindDateInvitationFlow, BlindDateOfferList, blindDateCandidateDateLabel, blindDateDateLabel, shouldPlayBlindDateUnlock } from "@/features/blindDates/BlindDateInvitationFlow";
@@ -483,7 +484,7 @@ async function fetchDateApplications() {
   return data.applications ?? [];
 }
 
-async function fetchAvailableTickets() {
+export async function fetchAvailableTickets() {
   const response = await fetch("/api/meetings/available-tickets", {
     cache: "no-store",
   });
@@ -519,6 +520,7 @@ function DateApplicationOption({
   onToggle: () => void;
   onWaitlist: () => void;
 }) {
+  const thumbnail = ticketCoverImageUrl(ticket) ?? ticket.imageUrl;
   const schedule = meetingDateSchedule(ticket.date);
   const canResumePayment =
     application?.status === "payment_pending";
@@ -563,14 +565,14 @@ function DateApplicationOption({
           "relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[17px] border border-black/[0.06] bg-[#f1eee6] shadow-[0_5px_16px_rgba(24,24,20,0.05)]",
         )}
       >
-        {ticket.imageUrl && (
+        {thumbnail && (
           <span
             className={cn(
               "absolute inset-0 bg-cover",
               closed && "grayscale opacity-55",
             )}
             style={{
-              backgroundImage: `url(${ticket.imageUrl})`,
+              backgroundImage: `url("${thumbnail}")`,
               backgroundPosition: "center",
             }}
           />
@@ -1711,7 +1713,7 @@ function MeetingDateApplicationFlow({
   }
 
   if (screen === "ticket" && selectedTicket) {
-    const privateImage = selectedTicket.privatePreviewImage;
+    const coverImage = ticketCoverImageUrl(selectedTicket);
     const selectedEventClosed = selectedTicket.applicationClosed === true;
     const selectedTicketClosed =
       selectedEventClosed ||
@@ -1727,7 +1729,7 @@ function MeetingDateApplicationFlow({
         transition={{ duration: 0.2 }}
         className={cn(
           "relative min-h-full overflow-hidden bg-[linear-gradient(180deg,#faf8f3_0%,#f7f4ee_48%,#f2eee6_100%)] px-5 pb-[calc(88px+env(safe-area-inset-bottom))] text-[#24211d]",
-          !privateImage && "pt-[calc(72px+env(safe-area-inset-top))]",
+          !coverImage && "pt-[calc(72px+env(safe-area-inset-top))]",
           embedded ? "min-h-full" : "min-h-dvh md:min-h-[calc(100dvh-32px)]",
         )}
       >
@@ -1743,12 +1745,12 @@ function MeetingDateApplicationFlow({
           }}
           disabled={saving}
           aria-label="이전으로"
-          className={cn("absolute left-4 top-[calc(14px+env(safe-area-inset-top))] z-30 flex h-10 w-10 items-center justify-center text-[#24211d]/58 transition hover:text-[#24211d] disabled:opacity-40", privateImage && "rounded-full bg-[#faf8f3]/85")}
+          className={cn("absolute left-4 top-[calc(14px+env(safe-area-inset-top))] z-30 flex h-10 w-10 items-center justify-center text-[#24211d]/58 transition hover:text-[#24211d] disabled:opacity-40", coverImage && "rounded-full bg-[#faf8f3]/85")}
         >
           <X size={18} aria-hidden />
         </button>
 
-        {privateImage ? <PersonalTicketHeader ticket={selectedTicket} image={privateImage} /> : (
+        {coverImage ? <PersonalTicketHeader ticket={selectedTicket} image={coverImage} /> : (
         <TicketDetailRevealHeader
           title={selectedTicket.title}
           meta={`${meetingDateLabel(selectedTicket.date)} · ${formatTicketTimeLabel(selectedTicket.time)} · ${seoulAreaLabel(selectedTicket.area)}`}
@@ -2355,6 +2357,7 @@ function ProgramListOption({
   disabled: boolean;
   onOpen: () => void;
 }) {
+  const coverImage = ticketCoverImageUrl(ticket);
   const singleLineTitle = ticket.title.replace(/\s+/g, " ").trim();
   const applicationClosed = ticket.applicationClosed === true;
 
@@ -2368,6 +2371,7 @@ function ProgramListOption({
       className="group relative w-full overflow-hidden border-b border-black/[0.075] px-5 py-[18px] text-left transition last:border-b-0 hover:bg-black/[0.018] disabled:cursor-default disabled:opacity-55"
     >
       <span className="flex items-center justify-between gap-4">
+        {coverImage && <img src={coverImage} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />}
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5 truncate text-[11px] font-bold tracking-[-0.02em] text-black/90">
             <span>{programDateLabel(ticket.date)}</span>

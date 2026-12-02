@@ -1,4 +1,5 @@
 "use client";
+import { ticketCoverImageUrl } from "@/lib/ticketImages";
 import {
   formatTicketDateLabel,
   formatTicketTimeLabel,
@@ -353,8 +354,8 @@ export function AssignedApplicationTicketDetailView({
   const [responding, setResponding] = useState(false);
   const [responseError, setResponseError] = useState<string | null>(null);
 
-  const photo = ticket.privatePreviewImage;
-  const matchMemberCount = photo && ticket.maxParticipantCount
+  const photo = ticketCoverImageUrl(ticket);
+  const matchMemberCount = ticket.previewInvitationRequired && ticket.maxParticipantCount
     ? ticket.maxParticipantCount - 1
     : undefined;
 

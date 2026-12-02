@@ -583,6 +583,7 @@ export function toMemberApplicationTicket(row: MemberApplicationEvent): Gatherin
 
 export async function getMeetingTicketsByEventIds(
   eventIds: string[],
+  { excludeArchived = false } = {},
 ): Promise<GatheringTicket[]> {
   const uniqueEventIds = Array.from(
     new Set(eventIds.map((id) => id.trim()).filter(Boolean)),
@@ -590,13 +591,14 @@ export async function getMeetingTicketsByEventIds(
   if (uniqueEventIds.length === 0) return [];
 
   const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const query = supabase
     .from("meeting_events")
     .select(
       "id,program_id,title,short_description,event_date,starts_at,region,capacity,confirmed_application_count,application_closes_at,detail_snapshot",
     )
-    .in("id", uniqueEventIds)
-    .returns<PublicMeetingEventRow[]>();
+    .in("id", uniqueEventIds);
+  if (excludeArchived) query.neq("visibility", "archived");
+  const { data, error } = await query.returns<PublicMeetingEventRow[]>();
 
   if (error) throw error;
   return (data ?? []).map(toPublicEventTicket);

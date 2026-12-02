@@ -28,7 +28,7 @@ import { PreferenceProfileTab } from "@/features/app/PreferenceProfileTab";
 import { ProfileQuestionSectionOverlay } from "@/features/app/ProfileQuestionSectionOverlay";
 import { ProfileUpgradeLockedTab } from "@/features/app/ProfileUpgradeLockedTab";
 import { useDragScroll } from "@/features/app/useDragScroll";
-import { MeetingRecommendation } from "@/features/meetings/MeetingRecommendation";
+import { fetchAvailableTickets, MeetingRecommendation } from "@/features/meetings/MeetingRecommendation";
 import {
   displayMembershipStatus,
   hasCurrentMembershipAccess,
@@ -706,6 +706,16 @@ export function AppHome({
     if (guestMode) {
       setTicketInteractions(guestInteractions);
       setTicketInteractionsLoaded(true);
+      if (guestInteractions.length) {
+        void fetchAvailableTickets().then((listedTickets) => {
+          if (cancelled) return;
+          const currentTickets = new Map(listedTickets.map((ticket) => [ticket.id, ticket]));
+          setTicketInteractions((rows) => rows.flatMap((row) => {
+            const ticket = currentTickets.get(row.ticket.id);
+            return ticket ? [{ ...row, ticket }] : [];
+          }));
+        }).catch(() => { /* Keep the saved tickets if the catalog is offline. */ });
+      }
       return () => {
         cancelled = true;
       };

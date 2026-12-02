@@ -1,4 +1,5 @@
 "use client";
+import { ticketCoverImageUrl } from "@/lib/ticketImages";
 import { IntersectionTicketCard } from "@/components/IntersectionTicketCard";
 import { type MeetingDateApplication } from "@/lib/meetingDateApplications";
 import { ticketStartAtInKst } from "@/lib/ticketDate";
@@ -49,7 +50,7 @@ export function DeclinedTicketCard({
     >
       <IntersectionTicketCard
         title={ticket.title}
-        appearance="minimal"
+        {...ticketCover(ticket)}
         date={ticket.date}
         time={ticket.time}
         location={`서울\n${ticket.area}`}
@@ -63,10 +64,11 @@ export function DeclinedTicketCard({
 }
 
 function ticketCover(ticket: GatheringTicket) {
+  const imageUrl = ticketCoverImageUrl(ticket);
   return {
-    appearance: ticket.privatePreviewImage ? "photo" : "minimal",
-    imageUrl: ticket.privatePreviewImage,
-    backgroundClassName: ticket.privatePreviewImage ? "scale-[1.16] blur-[16px]" : undefined,
+    appearance: imageUrl ? "photo" : "minimal",
+    imageUrl,
+    backgroundClassName: imageUrl ? "scale-[1.16] blur-[16px]" : undefined,
   } as const;
 }
 
@@ -350,7 +352,7 @@ export function UnansweredTicketCountdown({
       aria-label={`마감까지 ${remainingTime}`}
       className={cn(
         "pointer-events-none absolute z-10 text-center text-[12px] font-semibold tabular-nums",
-        ticket.privatePreviewImage
+        ticketCoverImageUrl(ticket)
           ? "right-4 top-4 rounded-full bg-black/55 px-3 py-1.5 text-white"
           : "inset-x-6 bottom-7 text-[#24211d]/75",
       )}

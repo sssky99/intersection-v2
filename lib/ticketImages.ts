@@ -2,6 +2,10 @@ import type { GatheringTicket, TicketCourseStep } from "@/types/ticket";
 
 type TicketImageValue = string | null | undefined;
 
+export function ticketCoverImageUrl(ticket: Pick<GatheringTicket, "coverImageUrl" | "privatePreviewImage">) {
+  return ticket.coverImageUrl ?? ticket.privatePreviewImage;
+}
+
 export function uniqueTicketImageUrls(
   imageUrls: ReadonlyArray<TicketImageValue>,
 ) {
