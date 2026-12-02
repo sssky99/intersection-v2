@@ -16,6 +16,12 @@ describe("meeting event options", () => {
     expect(ticketCoverImageUrl(readMeetingEventOptions({}))).toBeUndefined();
   });
 
+  it("reads the table size separately from event capacity", () => {
+    expect(readMeetingEventOptions({ capacity: 30, tableSize: 4 }).tableSize).toBe(4);
+    expect(readMeetingEventOptions({ capacity: 30 }).tableSize).toBeUndefined();
+    expect(readMeetingEventOptions({ tableSize: 0 }).tableSize).toBeUndefined();
+  });
+
   it("preserves explicit small-group and surcharge settings when duplicating", () => {
     const settings = { groupActivity: false, extraFee: { enabled: true, description: "베이킹 클래스", amount: 50000 } };
     expect(newEventSnapshot(settings)).toMatchObject(settings);

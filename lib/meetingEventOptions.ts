@@ -1,6 +1,7 @@
 export type MeetingEventOptions = {
   groupActivity: boolean;
   coverImageUrl?: string;
+  tableSize?: number;
   extraFee: { enabled: boolean; description: string; amount: number };
 };
 
@@ -9,7 +10,9 @@ export function readMeetingEventOptions(value: unknown): MeetingEventOptions {
   const fee = source.extraFee && typeof source.extraFee === "object"
     ? source.extraFee as Record<string, unknown> : {};
   const cover = typeof source.coverImageUrl === "string" ? source.coverImageUrl.trim() : "";
+  const tableSize = source.tableSize;
   return {
+    ...(typeof tableSize === "number" && Number.isSafeInteger(tableSize) && tableSize >= 2 && tableSize <= 6 ? { tableSize } : {}),
     ...(cover.startsWith("/images/") ? { coverImageUrl: cover } : {}),
     groupActivity: source.groupActivity !== false,
     extraFee: {
