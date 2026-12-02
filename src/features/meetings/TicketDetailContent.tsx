@@ -298,7 +298,7 @@ export function TicketDetailContent({
 }) {
   const randomPreviewPhotoUrls = randomMemberPhotoUrls(ticket);
   const matchMemberCount = memberCount ?? (ticket.coverImageUrl && ticket.maxParticipantCount
-    ? Math.max(0, ticket.maxParticipantCount - 1)
+    ? Math.min(defaultMatchMemberCount, Math.max(0, ticket.maxParticipantCount - 1))
     : undefined);
   const useSamplePhotos = memberCount === undefined || withFriend || ticket.previewInvitationRequired === true;
   const tableCompanions = matchMemberCount ?? defaultMatchMemberCount;
