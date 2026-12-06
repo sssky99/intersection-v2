@@ -1212,7 +1212,7 @@ function MeetingDateApplicationFlow({
     setMembershipSheetOpen(false);
     setSelectedTicket(ticket);
     setError(null);
-    setScreen("unlock");
+    setScreen("ticket");
     trackEvent("meeting_ticket_detail_open", {
       ticket_instance_id: ticket.id,
       meeting_date: ticket.date,
@@ -2250,6 +2250,8 @@ function MeetingDateApplicationFlow({
                   <ProgramCalendar
                     today={today}
                     tickets={displayedTickets}
+                    onOpen={openTicket}
+                    disabled={saving}
                     renderTicket={ticket => (
                       <ProgramListOption
                         key={ticket.id}
@@ -2289,9 +2291,11 @@ function MeetingDateApplicationFlow({
   );
 }
 
-export function ProgramCalendar({ today, tickets, renderTicket }: {
+export function ProgramCalendar({ today, tickets, onOpen, disabled = false, renderTicket }: {
   today: string;
   tickets: GatheringTicket[];
+  onOpen: (ticket: GatheringTicket) => void;
+  disabled?: boolean;
   renderTicket: (ticket: GatheringTicket) => ReactNode;
 }) {
   const [chosenDate, setChosenDate] = useState("");
@@ -2308,9 +2312,14 @@ export function ProgramCalendar({ today, tickets, renderTicket }: {
   const days = Array.from({ length: 28 }, (_, index) =>
     new Date(sunday + (page * 28 + index) * dayMs).toISOString().slice(0, 10));
   const visibleDates = dates.filter(date => date >= days[0] && date <= days[27]);
-  const selected = visibleDates.includes(chosenDate) ? chosenDate :
-    visibleDates.find(date => date >= today) ?? visibleDates[0];
+  const choices = tickets.filter(ticket => ticket.date === chosenDate);
   const label = (date: string) => Number(date.slice(5, 7)) + "월 " + Number(date.slice(8)) + "일";
+  if (choices.length > 1) return (
+    <section aria-label={programDateLabel(chosenDate)}>
+      <button type="button" onClick={() => setChosenDate("")} className="flex min-h-11 items-center gap-1 px-4 text-sm"><ChevronLeft size={16} />날짜 다시 선택</button>
+      {choices.map(renderTicket)}
+    </section>
+  );
   return (
     <section aria-label="4주 모임 달력">
       <div className="px-4 pb-4 pt-3">
@@ -2325,19 +2334,20 @@ export function ProgramCalendar({ today, tickets, renderTicket }: {
           {meetingWeekdayLabels.map(day => <span key={day} className="pb-1 text-xs text-black/50">{day[0]}</span>)}
           {days.map(date => {
             const available = visibleDates.includes(date);
-            return <button key={date} type="button" disabled={!available} aria-label={programDateLabel(date)}
-              aria-current={date === today ? "date" : undefined} aria-pressed={date === selected}
-              onClick={() => setChosenDate(date)}
-              className={`mx-auto flex min-h-11 w-full max-w-12 flex-col items-center justify-center rounded-xl text-sm tabular-nums focus-visible:outline-offset-1 ${date === selected ? "bg-[#302d29] font-bold text-white" : available ? "bg-[#e8e2d7] font-bold text-[#302d29]" : "text-black/35"}`}>
+            return <button key={date} type="button" disabled={disabled || !available} aria-label={programDateLabel(date)}
+              aria-current={date === today ? "date" : undefined}
+              onClick={() => {
+                const matches = tickets.filter(ticket => ticket.date === date);
+                if (matches.length === 1) onOpen(matches[0]);
+                else setChosenDate(date);
+              }}
+              className={`mx-auto flex min-h-11 w-full max-w-12 flex-col items-center justify-center rounded-xl text-sm tabular-nums focus-visible:outline-offset-1 ${available ? "bg-[#e8e2d7] font-bold text-[#302d29] hover:bg-[#302d29] hover:text-white" : "text-black/35"}`}>
               {date.endsWith("-01") ? Number(date.slice(5, 7)) + "/1" : Number(date.slice(8))}
             </button>;
           })}
         </div>
       </div>
-      <div aria-live="polite" className="border-t border-black/10">
-        {selected ? tickets.filter(ticket => ticket.date === selected).map(renderTicket) :
-          <p className="px-5 py-4 text-sm text-black/60">이 기간에 예정된 모임이 없어요.</p>}
-      </div>
+      {visibleDates.length === 0 && <p className="px-5 pb-4 text-sm text-black/60">이 기간에 예정된 모임이 없어요.</p>}
     </section>
   );
 }
