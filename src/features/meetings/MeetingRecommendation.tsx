@@ -2243,31 +2243,23 @@ function MeetingDateApplicationFlow({
                   <header className="flex h-[72px] items-center border-b border-black/[0.075] px-5">
                     <div className="min-w-0">
                       <h1 className="truncate whitespace-nowrap text-[18px] font-black tracking-[-0.045em] text-black">
-                        가능한 시간을 선택해주세요.
+                        참여할 날짜를 선택해 주세요.
                       </h1>
                     </div>
                   </header>
-                  <ProgramScheduleList>
-                    {displayedTickets.map((ticket, index) => (
-                      <motion.div
+                  <ProgramCalendar
+                    today={today}
+                    tickets={displayedTickets}
+                    renderTicket={ticket => (
+                      <ProgramListOption
                         key={ticket.id}
-                        initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: shouldReduceMotion ? 0 : 0.32,
-                          delay: shouldReduceMotion ? 0 : Math.min(index * 0.05, 0.2),
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                      >
-                        <ProgramListOption
-                          ticket={ticket}
-                          application={applicationForTicket(ticket)}
-                          disabled={saving}
-                          onOpen={() => openTicket(ticket)}
-                        />
-                      </motion.div>
-                    ))}
-                  </ProgramScheduleList>
+                        ticket={ticket}
+                        application={applicationForTicket(ticket)}
+                        disabled={saving}
+                        onOpen={() => openTicket(ticket)}
+                      />
+                    )}
+                  />
                 </motion.div>
               ) : (
                 <div className="flex min-h-[320px] flex-col items-center justify-center text-center">
@@ -2297,35 +2289,56 @@ function MeetingDateApplicationFlow({
   );
 }
 
-function ProgramScheduleList({ children }: { children: ReactNode }) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const [maxHeight, setMaxHeight] = useState<number>();
-
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const rows = Array.from(list.children).slice(0, 5);
-    // Measure actual rows so application badges and font resizing still fit.
-    const measure = () => {
-      setMaxHeight(rows.reduce((height, row) => height + row.getBoundingClientRect().height, 0));
-    };
-    const observer = new ResizeObserver(measure);
-    rows.forEach((row) => observer.observe(row));
-    measure();
-    return () => observer.disconnect();
-  }, [children]);
-
+export function ProgramCalendar({ today, tickets, renderTicket }: {
+  today: string;
+  tickets: GatheringTicket[];
+  renderTicket: (ticket: GatheringTicket) => ReactNode;
+}) {
+  const [chosenDate, setChosenDate] = useState("");
+  const [chosenPage, setChosenPage] = useState<number | null>(null);
+  const dayMs = 86400000;
+  const current = new Date(today + "T00:00:00Z");
+  const sunday = current.getTime() - current.getUTCDay() * dayMs;
+  const dates = [...new Set(tickets.map(ticket => ticket.date))].sort();
+  const pageOf = (date: string) => Math.floor((Date.parse(date + "T00:00:00Z") - sunday) / (28 * dayMs));
+  const firstPage = Math.min(0, pageOf(dates[0] ?? today));
+  const lastPage = Math.max(0, pageOf(dates.at(-1) ?? today));
+  const initialDate = dates.find(date => date >= today) ?? dates.at(-1) ?? today;
+  const page = Math.max(firstPage, Math.min(lastPage, chosenPage ?? pageOf(initialDate)));
+  const days = Array.from({ length: 28 }, (_, index) =>
+    new Date(sunday + (page * 28 + index) * dayMs).toISOString().slice(0, 10));
+  const visibleDates = dates.filter(date => date >= days[0] && date <= days[27]);
+  const selected = visibleDates.includes(chosenDate) ? chosenDate :
+    visibleDates.find(date => date >= today) ?? visibleDates[0];
+  const label = (date: string) => Number(date.slice(5, 7)) + "월 " + Number(date.slice(8)) + "일";
   return (
-    <div
-      ref={listRef}
-      role="region"
-      aria-label="참여 가능한 일정"
-      tabIndex={0}
-      className="scrollbar-none max-h-[420px] overflow-y-auto overscroll-y-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black/40"
-      style={{ maxHeight }}
-    >
-      {children}
-    </div>
+    <section aria-label="4주 모임 달력">
+      <div className="px-4 pb-4 pt-3">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-bold">{label(days[0])} – {label(days[27])}</h2>
+          {(firstPage !== lastPage) && <div className="flex">
+            <button type="button" aria-label="이전 4주" disabled={page === firstPage} onClick={() => setChosenPage(page - 1)} className="grid size-10 place-items-center disabled:opacity-25"><ChevronLeft size={18} /></button>
+            <button type="button" aria-label="다음 4주" disabled={page === lastPage} onClick={() => setChosenPage(page + 1)} className="grid size-10 place-items-center disabled:opacity-25"><ChevronRight size={18} /></button>
+          </div>}
+        </div>
+        <div className="grid grid-cols-7 gap-y-1 text-center">
+          {meetingWeekdayLabels.map(day => <span key={day} className="pb-1 text-xs text-black/50">{day[0]}</span>)}
+          {days.map(date => {
+            const available = visibleDates.includes(date);
+            return <button key={date} type="button" disabled={!available} aria-label={programDateLabel(date)}
+              aria-current={date === today ? "date" : undefined} aria-pressed={date === selected}
+              onClick={() => setChosenDate(date)}
+              className={`mx-auto flex min-h-11 w-full max-w-12 flex-col items-center justify-center rounded-xl text-sm tabular-nums focus-visible:outline-offset-1 ${date === selected ? "bg-[#302d29] font-bold text-white" : available ? "bg-[#e8e2d7] font-bold text-[#302d29]" : "text-black/35"}`}>
+              {date.endsWith("-01") ? Number(date.slice(5, 7)) + "/1" : Number(date.slice(8))}
+            </button>;
+          })}
+        </div>
+      </div>
+      <div aria-live="polite" className="border-t border-black/10">
+        {selected ? tickets.filter(ticket => ticket.date === selected).map(renderTicket) :
+          <p className="px-5 py-4 text-sm text-black/60">이 기간에 예정된 모임이 없어요.</p>}
+      </div>
+    </section>
   );
 }
 
