@@ -7,6 +7,8 @@ import { onboardingGuides } from "@/data/onboardingGuides";
 import { PreferenceQuestionFlow } from "@/features/onboarding/TableCardSurveyPreview";
 import {
   loadGuestOnboardingDraft,
+  loadGuestProfilePhoto,
+  saveGuestProfilePhoto,
   saveGuestOnboardingDraft,
   type GuestOnboardingDraft,
 } from "@/lib/guestOnboarding";
@@ -72,9 +74,23 @@ function GuestOnboardingGuide({ onComplete }: { onComplete: () => void }) {
 export function GuestOnboardingFlow() {
   const [draft, setDraft] = useState<GuestOnboardingDraft | null>(null);
 
+  const [initialPhotoUrl, setInitialPhotoUrl] = useState("");
   useEffect(() => {
+    let active = true;
+    let url = "";
     const storedDraft = loadGuestOnboardingDraft();
-    setDraft(storedDraft);
+    void loadGuestProfilePhoto(storedDraft.id).then(file => {
+      if (!active) return;
+      if (file) {
+        url = URL.createObjectURL(file);
+        setInitialPhotoUrl(url);
+      } else if (storedDraft.phase === "auth") {
+        storedDraft.phase = "questions";
+        saveGuestOnboardingDraft(storedDraft);
+      }
+      setDraft(storedDraft);
+    });
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
   }, []);
 
   const updateDraft = useCallback(
@@ -136,6 +152,8 @@ export function GuestOnboardingFlow() {
         initialName={draft.profile.name}
         initialGender={draft.profile.gender}
         initialRows={draft.answers}
+        initialPhotoUrl={initialPhotoUrl}
+        onGuestPhotoChange={file => saveGuestProfilePhoto(file, draft.id)}
         mode="guest"
         onGuestDraftChange={handleAnswerDraftChange}
         onGuestComplete={handleQuestionsComplete}

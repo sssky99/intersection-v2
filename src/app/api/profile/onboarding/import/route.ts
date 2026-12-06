@@ -39,7 +39,13 @@ export async function POST(request: Request) {
       answer_text: q.type === "text" ? row.answer_text!.trim() : null, other_text: null }] : [];
   });
   const profileArchetypeId = classifyLocalSignup(answers);
-  const { data: saved, error } = await createAdminClient().rpc("complete_signup_v17", {
+  const admin = createAdminClient();
+  const { data: profile, error: lookupError } = await admin.from("profiles")
+    .select("profile_completed, photo_url").eq("user_id", user.id).single();
+  if (lookupError || !profile) return NextResponse.json({ error: "프로필을 확인하지 못했어요." }, { status: 500 });
+  if (profile.profile_completed) return NextResponse.json({ existing: true }, { status: 409 });
+  if (!profile.photo_url?.trim()) return NextResponse.json({ error: "프로필 사진을 등록해 주세요." }, { status: 400 });
+  const { data: saved, error } = await admin.rpc("complete_signup_v17", {
     p_user_id: user.id, p_phone: phone, p_name: rows.get(2001)!.answer_text!.trim(),
     p_gender: rows.get(2030)!.answer_value === "남자" ? "남성" : "여성",
     p_birth_date: rows.get(2029)!.answer_text, p_type: profileArchetypeId, p_answers: answers,

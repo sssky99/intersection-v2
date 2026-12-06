@@ -14,7 +14,7 @@ export default async function GuestOnboardingImportPage() {
 
   return (
     <MobileFrame>
-      <GuestOnboardingImport />
+      <GuestOnboardingImport userId={user.id} />
     </MobileFrame>
   );
 }

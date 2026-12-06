@@ -44,6 +44,7 @@ export function PreferenceQuestionFlow({
   if (mode === "guest") {
     return <QuestionFlow mode="guest" initialRows={initialRows} questionSet={localSignupQuestions}
       skipConversationResult conversationQuestionCount={0}
+      initialPhotoUrl={initialPhotoUrl} onGuestPhotoChange={onGuestPhotoChange}
       onGuestDraftChange={onGuestDraftChange} onGuestComplete={onGuestComplete} />;
   }
   if (process.env.NODE_ENV === "development" && mode === "preview") {

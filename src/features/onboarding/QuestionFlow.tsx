@@ -39,6 +39,7 @@ import {
   shouldResumeAtPhotoStep,
 } from "@/lib/onboardingResume";
 import { createClient } from "@/lib/supabase/client";
+import { validateProfilePhoto } from "@/lib/profilePhotoValidation";
 import { uploadProfilePhoto } from "@/lib/profilePhoto";
 import { fetchJsonWithTimeout } from "@/lib/fetchJsonWithTimeout";
 import type {
@@ -728,7 +729,7 @@ export function QuestionFlow({
   const resumeAtIdentityStep = deferIdentity && mode === "onboarding" && firstIncomplete === -1 && (shouldCollectName || shouldCollectGender);
   const resumeAtPhotoStep = shouldResumeAtPhotoStep({
     mode,
-    initialPhotoStep,
+    initialPhotoStep: initialPhotoStep || (isGuest && firstIncomplete === -1),
     explicitQuestionIndex: initialQuestionIndex,
     firstIncompleteIndex: firstIncomplete,
     identityPending: resumeAtIdentityStep,
@@ -752,7 +753,9 @@ export function QuestionFlow({
   const [collectingPhoto, setCollectingPhoto] = useState(resumeAtPhotoStep);
   const [photoUrl, setPhotoUrl] = useState(initialPhotoUrl);
   const [photoUploading, setPhotoUploading] = useState(false);
-  const [photoUploadFailed, setPhotoUploadFailed] = useState(false);
+  useEffect(() => {
+    if (photoUrl.startsWith("blob:")) return () => URL.revokeObjectURL(photoUrl);
+  }, [photoUrl]);
   const [pendingFinalAnswers, setPendingFinalAnswers] =
     useState<AnswerMap | null>(resumeAtPhotoStep || resumeAtIdentityStep ? initialAnswers : null);
   const [saving, setSaving] = useState(false);
@@ -790,7 +793,7 @@ export function QuestionFlow({
     normalizedName.length <= 30;
   const isPreferenceFlow = isPreferenceQuestionSet(questions);
   const identityStepCount = isPreferenceFlow ? 2 : 0;
-  const photoStepCount = isPreferenceFlow && !isGuest ? 1 : 0;
+  const photoStepCount = isPreferenceFlow || isGuest || (isPreview && showProfileArchetypeResult) ? 1 : 0;
   const totalFlowSteps =
     questions.length + identityStepCount + photoStepCount;
   const identityAfterQuestions = isGuest || deferIdentity;
@@ -803,7 +806,7 @@ export function QuestionFlow({
   const genderProgressPercent = isPreferenceFlow
     ? ((genderFlowOrder - 1) / totalFlowSteps) * 100
     : 0;
-  const photoProgressPercent = isPreferenceFlow
+  const photoProgressPercent = photoStepCount
     ? ((identityStepCount + questions.length + (photoUrl ? 1 : 0)) /
         totalFlowSteps) *
       100
@@ -1059,7 +1062,6 @@ export function QuestionFlow({
 
   const completeOrMoveNext = async (
     nextAnswers: AnswerMap,
-    allowMissingPhotoDueToUploadFailure = false,
   ) => {
     const missingIndex = questions.findIndex(
       (item) => !isComplete(item, nextAnswers[item.id]),
@@ -1098,7 +1100,6 @@ export function QuestionFlow({
           completionRequestMode ??
           (isRegeneration ? "regeneration" : "onboarding"),
         analyticsSessionId: analyticsSessionId(),
-        allowMissingPhotoDueToUploadFailure,
       }),
     }).catch(() => null);
 
@@ -1148,15 +1149,9 @@ export function QuestionFlow({
   const moveToNext = async (nextAnswers: AnswerMap) => {
     if (questionIndex >= questions.length - 1) {
       if (isPreview) {
-        if (isPreferenceFlow) {
+        if (isPreferenceFlow || showProfileArchetypeResult) {
           setPendingFinalAnswers(nextAnswers);
           setCollectingPhoto(true);
-          return;
-        }
-        if (showProfileArchetypeResult) {
-          const completedRows = answersToStoredRows(nextAnswers, questions);
-          setCompletedProfileRows(completedRows);
-          setProfileArchetypeResultId(classifyPreviewAnswers(completedRows));
           return;
         }
         await onPreviewComplete?.();
@@ -1181,7 +1176,8 @@ export function QuestionFlow({
       }
 
       if (skipConversationResult) {
-        await completeOrMoveNext(nextAnswers);
+        setPendingFinalAnswers(nextAnswers);
+        setCollectingPhoto(true);
         return;
       }
 
@@ -1466,14 +1462,18 @@ export function QuestionFlow({
   };
 
   const uploadFinalPhoto = async (file: File | null) => {
-    if (!file || photoUploading || (!isGuest && !userId)) return;
+    if (!file || photoUploading || (!isGuest && !isPreview && !userId)) return;
 
     setPhotoUploading(true);
-    setPhotoUploadFailed(false);
     setError(null);
     try {
-      if (isGuest) {
-        await onGuestPhotoChange?.(file);
+      if (isGuest || isPreview) {
+        const validationError = validateProfilePhoto(file);
+        if (validationError) throw new Error(validationError);
+        if (isGuest) {
+          if (!onGuestPhotoChange) throw new Error("사진을 임시 저장하지 못했어요.");
+          await onGuestPhotoChange(file);
+        }
         const nextPhotoUrl = URL.createObjectURL(file);
         setPhotoUrl(nextPhotoUrl);
         trackEvent("profile_photo_submitted", {
@@ -1489,7 +1489,6 @@ export function QuestionFlow({
       }
       const nextPhotoUrl = await uploadProfilePhoto(userId!, file);
       setPhotoUrl(nextPhotoUrl);
-      setPhotoUploadFailed(false);
       onPhotoChanged?.(nextPhotoUrl);
       trackEvent("profile_photo_submitted", {
         flow_order: totalFlowSteps,
@@ -1502,7 +1501,6 @@ export function QuestionFlow({
       });
     } catch (photoError) {
       console.error("Failed to upload final profile photo:", photoError);
-      setPhotoUploadFailed(true);
       setError(
         photoError instanceof Error
           ? photoError.message
@@ -1513,19 +1511,23 @@ export function QuestionFlow({
     }
   };
 
-  const continueFromPhoto = async (allowMissingPhoto = false) => {
+  const continueFromPhoto = async () => {
     if (
-      (!photoUrl && !(allowMissingPhoto && photoUploadFailed)) ||
+      !photoUrl ||
       (!isPreview && !pendingFinalAnswers) ||
       !beginSaving()
     ) return;
 
     setError(null);
     try {
-      if (isPreview) {
+      if (isPreview && pendingFinalAnswers && showProfileArchetypeResult) {
+        const rows = answersToStoredRows(pendingFinalAnswers, questions);
+        setCompletedProfileRows(rows);
+        setProfileArchetypeResultId(classifyPreviewAnswers(rows));
+      } else if (isPreview) {
         await onPreviewComplete?.();
       } else if (pendingFinalAnswers) {
-        await completeOrMoveNext(pendingFinalAnswers, allowMissingPhoto);
+        await completeOrMoveNext(pendingFinalAnswers);
       }
       setCollectingPhoto(false);
     } catch (completionError) {
@@ -1733,9 +1735,11 @@ export function QuestionFlow({
               accept="image/*"
               className="sr-only"
               disabled={photoUploading || saving}
-              onChange={(event) =>
-                void uploadFinalPhoto(event.target.files?.[0] ?? null)
-              }
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                event.target.value = "";
+                void uploadFinalPhoto(file);
+              }}
             />
             <label
               htmlFor="question-flow-profile-photo"
@@ -1768,7 +1772,7 @@ export function QuestionFlow({
                     type="button"
                     onClick={() => void continueFromPhoto()}
                     disabled={saving}
-                    aria-label="사진 저장하고 결과 확인하기"
+                    aria-label="등록한 사진으로 계속하기"
                     initial={{ opacity: 0, x: -8 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -8 }}
@@ -1780,24 +1784,6 @@ export function QuestionFlow({
                 )}
               </AnimatePresence>
             </div>
-            {photoUploadFailed &&
-              !isRegeneration &&
-              !photoUrl &&
-              !photoUploading && (
-              <div className="mt-2 text-center">
-                <p className="text-xs font-semibold leading-5 text-black/45">
-                  사진은 프로필에서 나중에 등록할 수 있어요.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void continueFromPhoto(true)}
-                  disabled={saving}
-                  className="mt-2 rounded-full border border-black/15 px-5 py-2.5 text-xs font-bold text-black/65 transition active:scale-[0.98] disabled:opacity-40"
-                >
-                  사진 없이 계속하기
-                </button>
-              </div>
-            )}
           </div>
         </motion.div>
 

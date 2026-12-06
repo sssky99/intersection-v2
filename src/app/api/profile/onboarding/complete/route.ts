@@ -25,35 +25,31 @@ export async function POST(request: Request) {
   const gender = text(body?.gender);
   const birthYear = text(body?.birthYear);
   const mbti = text(body?.mbti).toUpperCase();
-  const photoUrl = text(body?.photoUrl);
-  const allowMissingPhotoDueToUploadFailure =
-    body?.allowMissingPhotoDueToUploadFailure === true;
   const year = Number(birthYear);
 
   if (name.length <= 1 || phoneNormalized.length !== 11 || !gender ||
       !/^\d{4}$/.test(birthYear) || year < 1980 || year > 2007 ||
-      !mbti || mbti.length > 20 ||
-      (!photoUrl && !allowMissingPhotoDueToUploadFailure)) {
+      !mbti || mbti.length > 20) {
     return NextResponse.json({ error: "Profile information is incomplete." }, { status: 400 });
   }
 
   const admin = createAdminClient();
-  const { error } = await admin.from("profiles").update({
+  const { data, error } = await admin.from("profiles").update({
     name,
     phone,
     phone_normalized: phoneNormalized,
     gender,
     birth_year: birthYear,
     mbti,
-    photo_url: photoUrl || null,
     profile_completed: true,
     basic_info_completed_at: new Date().toISOString(),
     profile_completed_at: new Date().toISOString(),
-  }).eq("user_id", user.id);
+  }).eq("user_id", user.id).not("photo_url", "is", null).neq("photo_url", "").select("id").maybeSingle();
 
   if (error) {
     console.error("Onboarding profile completion failed:", error.message);
     return NextResponse.json({ error: "Profile could not be saved." }, { status: 500 });
   }
+  if (!data) return NextResponse.json({ error: "프로필 사진을 등록해 주세요." }, { status: 400 });
   return NextResponse.json({ ok: true });
 }

@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { localSignupQuestions, signupQuestionnaireVersion } from "@/data/localSignupQuestions";
 import { POST } from "./route";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), getUser: vi.fn() }));
+const mocks = vi.hoisted(() => ({ single: vi.fn(), rpc: vi.fn(), getUser: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: mocks.getUser } }) }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: mocks.rpc, from: () => ({select: () => ({eq: () => ({single: mocks.single})})}) }) }));
 vi.mock("@/lib/funnelAnalytics", () => ({ safelyRecordServerFunnelEvent: vi.fn() }));
 const answers = localSignupQuestions.filter(q => !q.optional).map(q => ({
   question_order: q.id, answer_text: q.inputKind === "name" ? "김테스트" : q.inputKind === "birthday" ? "2000-02-29" : null,
@@ -17,10 +17,11 @@ function request(rows = answers, version = signupQuestionnaireVersion as string)
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.getUser.mockResolvedValue({ data: { user: { id: "member", phone: "+821000000000", phone_confirmed_at: "2026-11-23" } } });
+  mocks.single.mockResolvedValue({data:{profile_completed:false,photo_url:"photo.jpg"}});
   mocks.rpc.mockResolvedValue({data: true});
 });
 describe("signup after phone verification", () => {
-  it("stores custom choices, basic details and a type without requiring a photo or MBTI", async () => {
+  it("stores custom choices, basic details and a type after photo registration", async () => {
     const response = await POST(request());
     expect(response.status).toBe(200);
     expect(mocks.rpc).toHaveBeenCalledWith("complete_signup_v17", expect.objectContaining({
@@ -28,6 +29,11 @@ describe("signup after phone verification", () => {
       p_type:(await response.json()).profileArchetypeId,
       p_answers:expect.arrayContaining([expect.objectContaining({question_order:2019, answer_values:["직접 입력"]})]),
     }));
+  });
+  it("rejects a signup without a saved photo", async () => {
+    mocks.single.mockResolvedValue({data:{profile_completed:false,photo_url:null}});
+    expect((await POST(request())).status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
   it("requires a verified phone before saving", async () => {
     mocks.getUser.mockResolvedValue({data:{user:{id:"member",phone:"+821000000000"}}});

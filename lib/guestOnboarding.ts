@@ -153,7 +153,8 @@ async function withPhotoStore<T>(
     return await new Promise<T>((resolve, reject) => {
       const transaction = database.transaction(PHOTO_STORE, mode);
       const request = operation(transaction.objectStore(PHOTO_STORE));
-      request.onsuccess = () => resolve(request.result);
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
       request.onerror = () => reject(request.error);
       transaction.onerror = () => reject(transaction.error);
     });
