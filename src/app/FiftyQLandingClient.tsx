@@ -34,6 +34,7 @@ type FiftyQLandingClientProps = {
   trackLandingView?: boolean;
   completionPath?: string;
   authSource?: string;
+  signupResultId?: string;
 };
 
 function useTypedText(text: string, active: boolean, interval = 58) {
@@ -97,6 +98,7 @@ export function FiftyQLandingClient({
   trackLandingView = true,
   completionPath,
   authSource = "landing",
+  signupResultId,
 }: FiftyQLandingClientProps) {
   const introVideoRef = useRef<HTMLVideoElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
@@ -127,9 +129,9 @@ export function FiftyQLandingClient({
   const resolvedCompletionPath = completionPath ?? queryCompletionPath;
   const signupAuth = authSource === "guest_onboarding_complete";
   const prompt = step === "phone" && signupAuth
-    ? "마지막으로 휴대폰 번호를 인증하고, 나의 유형을 확인해 보세요."
+    ? "휴대폰 번호를 인증하면 답변이 저장돼요. 다음에도 내 프로필로 바로 시작할 수 있어요."
     : step === "phone" ? phonePrompt : otpPrompt;
-  const submitLabel = step === "phone" ? "인증번호 받기" : signupAuth ? "인증하고 내 유형 보기" : "인증하고 계속하기";
+  const submitLabel = step === "phone" ? "인증번호 받기" : signupAuth ? "인증 완료하기" : "인증하고 계속하기";
   const typedPrompt = useTypedText(prompt, isAuthContentVisible, 55);
   const guideText = guidePage === null ? "" : onboardingGuides[guidePage];
   const typedGuide = useTypedText(guideText, guidePage !== null, 32);
@@ -181,7 +183,7 @@ export function FiftyQLandingClient({
           const response = await phoneAuthFetch("/api/auth/phone/complete", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ analyticsSessionId: analyticsSessionId() }),
+            body: JSON.stringify({ analyticsSessionId: analyticsSessionId(), signupResultId }),
           });
           const body = (await response.json().catch(() => null)) as
             | { nextPath?: string; loginType?: string; errorCode?: PhoneAuthFailureCode }
@@ -218,7 +220,7 @@ export function FiftyQLandingClient({
       mounted = false;
       window.clearTimeout(timer);
     };
-  }, [previewPhoneOnly, resolvedCompletionPath, trackLandingView, authCheckAttempt]);
+  }, [previewPhoneOnly, resolvedCompletionPath, trackLandingView, authCheckAttempt, signupResultId]);
 
   useEffect(() => {
     if (
@@ -304,7 +306,7 @@ export function FiftyQLandingClient({
     const response = await phoneAuthFetch("/api/auth/phone/complete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ analyticsSessionId: analyticsSessionId() }),
+      body: JSON.stringify({ analyticsSessionId: analyticsSessionId(), signupResultId }),
     });
     const body = (await response.json().catch(() => null)) as
       | {

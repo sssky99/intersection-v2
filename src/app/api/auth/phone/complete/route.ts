@@ -37,8 +37,9 @@ function existingUserNextPath(profile: ProfileRow) {
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as
-    | { analyticsSessionId?: unknown }
+    | { analyticsSessionId?: unknown; signupResultId?: unknown }
     | null;
+  const resultId = typeof body?.signupResultId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.signupResultId) ? body.signupResultId : undefined;
   const supabase = await createClient({ timeoutMs: 8000 });
   const authResult = await supabase.auth.getUser().catch((error: unknown) => {
     console.error("[phone-auth] user lookup timed out", error);
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
       sessionId: body?.analyticsSessionId,
       profileId: user.id,
       eventName: "otp_verified",
+      eventKey: resultId,
       path: "/api/auth/phone/complete",
       metadata: { login_type: existingProfile.profile_completed ? "existing" : "new" },
     });
@@ -122,6 +124,7 @@ export async function POST(request: Request) {
           sessionId: body?.analyticsSessionId,
           profileId: user.id,
           eventName: "otp_verified",
+          eventKey: resultId,
           path: "/api/auth/phone/complete",
           metadata: { login_type: "existing" },
         });
@@ -139,6 +142,7 @@ export async function POST(request: Request) {
     sessionId: body?.analyticsSessionId,
     profileId: user.id,
     eventName: "otp_verified",
+    eventKey: resultId,
     path: "/api/auth/phone/complete",
     metadata: { login_type: "new" },
   });

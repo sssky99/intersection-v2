@@ -1,5 +1,7 @@
 "use client";
 
+import { classifyLocalSignup } from "@/data/localSignupArchetype";
+import { ProfileArchetypeResult } from "./ProfileArchetypeResult";
 import { ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { FiftyQLandingClient } from "@/app/FiftyQLandingClient";
@@ -11,6 +13,7 @@ import {
   saveGuestOnboardingDraft,
   type GuestOnboardingDraft,
 } from "@/lib/guestOnboarding";
+import { recordSignupResultStep } from "@/lib/signupResultTracking";
 import { trackEvent } from "@/lib/analytics";
 import type { StoredAnswerRow } from "@/types/question";
 
@@ -83,8 +86,12 @@ export function GuestOnboardingFlow() {
       if (file) {
         url = URL.createObjectURL(file);
         setInitialPhotoUrl(url);
-      } else if (storedDraft.phase === "auth") {
+      } else if (storedDraft.phase === "auth" || storedDraft.phase === "result") {
         storedDraft.phase = "questions";
+        saveGuestOnboardingDraft(storedDraft);
+      }
+      if (storedDraft.phase === "result" && !storedDraft.resultId) {
+        storedDraft.resultId = crypto.randomUUID();
         saveGuestOnboardingDraft(storedDraft);
       }
       setDraft(storedDraft);
@@ -113,8 +120,7 @@ export function GuestOnboardingFlow() {
 
   const handleQuestionsComplete = useCallback(
     (answers: StoredAnswerRow[]) => {
-      updateDraft(current => ({ ...current, answers, phase: "auth" }));
-      trackEvent("guest_profile_ready_for_auth", { source: "guest_onboarding" });
+      updateDraft(current => ({ ...current, answers, resultId: current.resultId ?? crypto.randomUUID(), phase: "result" }));
       trackEvent("questions_complete", {
         question_count: answers.length,
         mode: "guest",
@@ -160,12 +166,23 @@ export function GuestOnboardingFlow() {
     );
   }
 
+  if (draft.phase === "result") {
+    return <ProfileArchetypeResult cycle archetypeId={classifyLocalSignup(draft.answers)}
+      onReveal={() => recordSignupResultStep(draft.resultId, "view")}
+      continueLabel="답변 저장하기" onContinue={() => {
+        recordSignupResultStep(draft.resultId, "save");
+        trackEvent("guest_profile_ready_for_auth", { source: "guest_onboarding" });
+        updateDraft(current => ({ ...current, phase: "auth" }));
+      }} />;
+  }
+
   if (draft.phase === "auth") {
     return (
       <FiftyQLandingClient
         initialHasSeenIntro
         trackLandingView={false}
         completionPath="/onboarding/import"
+        signupResultId={draft.resultId}
         authSource="guest_onboarding_complete"
       />
     );

@@ -45,6 +45,7 @@ type FunnelResponse = FunnelAggregate & {
   startedAt: string;
   endedAt: string;
   rowsScanned: number;
+  resultFunnel?: Record<"views" | "saves" | "verified" | "applications", number> | null;
   comparison: (FunnelAggregate & { startedAt: string; endedAt: string }) | null;
   tableMissing?: boolean;
   error?: string;
@@ -276,6 +277,21 @@ export function FunnelAdminPanel() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+        <section className="mb-5 rounded-2xl border border-black/10 bg-white p-4">
+          <h3 className="text-sm font-bold">유형 결과 이후 전환</h3>
+          <p className="mt-1 text-xs text-black/55">선택한 기간에 처음 조회한 결과 기준이에요. 이후 날짜의 인증과 첫 신청도 포함해요.</p>
+          {data?.resultFunnel ? <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm">
+            <thead className="text-xs text-black/50"><tr>{["단계", "건수", "직전 단계 대비", "결과 조회 대비"].map(label => <th key={label} className="py-2">{label}</th>)}</tr></thead>
+            <tbody>{(["views", "saves", "verified", "applications"] as const).map((key, index, keys) => {
+              const counts = data.resultFunnel!;
+              const rate = (base: number) => formatRate(base ? Math.round(counts[key] * 1000 / base) / 10 : null);
+              return <tr key={key} className="border-t border-black/10">
+                <td className="py-2">{["유형 결과 조회", "답변 저장하기 클릭", "휴대폰 인증 완료", "첫 모임 신청"][index]}</td>
+                <td>{counts[key].toLocaleString()}</td><td>{index ? rate(counts[keys[index - 1]]) : "—"}</td><td>{rate(counts.views)}</td>
+              </tr>;
+            })}</tbody>
+          </table></div> : <p className="mt-3 text-xs text-black/50">{loading ? "불러오는 중…" : "결과 전환 집계를 불러올 수 없어요."}</p>}
+        </section>
         <section className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
           <article className="rounded-2xl border border-black/10 bg-black px-4 py-4 text-white">
             <p className="text-xs font-bold text-white/55">전체 방문자</p>

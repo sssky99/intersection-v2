@@ -20,9 +20,10 @@ export type GuestOnboardingDraft = {
   version: 5;
   questionnaireVersion: string;
   id: string;
-  phase: "guide" | "questions" | "auth";
+  phase: "guide" | "questions" | "result" | "auth";
   answers: StoredAnswerRow[];
   profile: GuestBasicInfo;
+  resultId?: string;
   returnMeetingDate?: string;
   updatedAt: string;
 };
@@ -99,14 +100,15 @@ export function loadGuestOnboardingDraft(): GuestOnboardingDraft {
       questionnaireVersion: signupQuestionnaireVersion,
       id: parsed.id,
       phase:
-        parsed.phase === "auth"
-          ? "auth"
+        parsed.phase === "auth" || parsed.phase === "result"
+          ? parsed.phase
           : parsed.phase === "questions"
               ? "questions"
               : "guide",
       answers: Array.isArray(parsed.answers)
         ? parsed.answers.filter(isStoredAnswerRow)
         : [],
+      resultId: typeof parsed.resultId === "string" ? parsed.resultId : undefined,
       profile: profileFromUnknown(parsed.profile),
       returnMeetingDate:
         typeof parsed.returnMeetingDate === "string"

@@ -115,9 +115,12 @@ export async function GET(request: NextRequest) {
   const priorRange = previousWindow(range);
 
   try {
-    const [currentSummary, previousSummary] = await Promise.all([
+    const [currentSummary, previousSummary, resultFunnel] = await Promise.all([
       loadSummary(range, basis, source),
       compare ? loadSummary(priorRange, basis, source) : Promise.resolve(null),
+      createAdminClient({ timeoutMs: 5000 }).rpc("admin_signup_result_summary", {
+        p_from: range.start.toISOString(), p_to: range.end.toISOString(), p_source: source,
+      }),
     ]);
     return NextResponse.json({
       basis,
@@ -126,6 +129,7 @@ export async function GET(request: NextRequest) {
       endedAt: range.end.toISOString(),
       rowsScanned: Number(currentSummary.rowsScanned) || 0,
       ...normalizeSummary(currentSummary),
+      resultFunnel: resultFunnel.error ? null : resultFunnel.data,
       comparison: previousSummary ? {
         startedAt: priorRange.start.toISOString(),
         endedAt: priorRange.end.toISOString(),

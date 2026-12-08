@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   profileArchetypeBackgrounds,
   profileArchetypes,
@@ -45,6 +45,8 @@ function useTypedText(
 
 type ResultProps = {
   archetypeId: ProfileArchetypeId;
+  continueLabel?: string;
+  onReveal?: () => void;
   onContinue?: () => void;
 };
 
@@ -74,17 +76,22 @@ export function ProfileArchetypeResult({ cycle = false, ...props }: ResultProps 
 function RevealedResult({
   archetypeId,
   onContinue,
-}: {
-  archetypeId: ProfileArchetypeId;
-  onContinue?: () => void;
-}) {
+  onReveal,
+  continueLabel = "tap to continue...",
+}: ResultProps) {
   const result = profileArchetypes[archetypeId];
   const heading = useTypedText("YOU ARE ...", 240, 92);
   const englishName = useTypedText(result.englishName.toUpperCase(), 1650, 105);
   const koreanName = useTypedText(result.koreanName, 2550, 130);
   const resultComplete = koreanName.length === result.koreanName.length;
-  const continueLabel = "tap to continue...";
   const continueText = useTypedText(continueLabel, 360, 72, resultComplete);
+  const reported = useRef(false);
+  useEffect(() => {
+    if (resultComplete && !reported.current) {
+      reported.current = true;
+      onReveal?.();
+    }
+  }, [resultComplete, onReveal]);
   const canContinue = Boolean(onContinue) && resultComplete;
 
   const continueResult = () => {
@@ -94,9 +101,9 @@ function RevealedResult({
 
   return (
     <section
-      className={`relative flex min-h-dvh flex-col overflow-hidden bg-black text-white outline-none md:min-h-[calc(100dvh-32px)] ${canContinue ? "cursor-pointer" : "cursor-default"}`}
+      className={`relative flex min-h-dvh flex-col overflow-hidden bg-black text-white outline-none md:min-h-[calc(100dvh-32px)] ${canContinue && !onReveal ? "cursor-pointer" : "cursor-default"}`}
     >
-      {onContinue && (
+      {onContinue && !onReveal && (
         <button
           type="button"
           aria-label={continueLabel}
@@ -150,8 +157,8 @@ function RevealedResult({
         </div>
 
         <p className="min-h-6 font-serif text-[15px] italic tracking-[0.035em] text-white/82 drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
-          {continueText}
-          {continueText.length > 0 &&
+          {onReveal ? <button type="button" disabled={!canContinue} aria-label={continueLabel} onClick={continueResult} className="min-h-11 rounded-full border border-white/40 px-6 font-sans text-sm not-italic">{continueText || continueLabel}</button> : continueText}
+          {!onReveal && continueText.length > 0 &&
             continueText.length < continueLabel.length && (
               <span className="ml-1 animate-pulse not-italic">|</span>
             )}
