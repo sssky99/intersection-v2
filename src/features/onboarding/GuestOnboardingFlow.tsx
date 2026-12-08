@@ -3,7 +3,6 @@
 import { ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { FiftyQLandingClient } from "@/app/FiftyQLandingClient";
-import { onboardingGuides } from "@/data/onboardingGuides";
 import { PreferenceQuestionFlow } from "@/features/onboarding/TableCardSurveyPreview";
 import {
   loadGuestOnboardingDraft,
@@ -16,11 +15,14 @@ import { trackEvent } from "@/lib/analytics";
 import type { StoredAnswerRow } from "@/types/question";
 
 function GuestOnboardingGuide({ onComplete }: { onComplete: () => void }) {
-  const [page, setPage] = useState(0);
-  const text = onboardingGuides[page];
+  const text = "교집합은 질문을 통해 여러분과 결이 잘 맞는 사람들을 찾아드려요.\n\n정성껏 남겨주신 답변은 저희가 하나하나 꼼꼼히 읽고 확인할게요.";
   const [typedText, setTypedText] = useState("");
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setTypedText(text);
+      return;
+    }
     setTypedText("");
     let length = 0;
     const timer = window.setInterval(() => {
@@ -35,8 +37,8 @@ function GuestOnboardingGuide({ onComplete }: { onComplete: () => void }) {
   return (
     <main className="flex h-dvh min-h-[640px] justify-center overflow-hidden bg-[#e9e9e5] text-[#121212] md:px-4">
       <section className="relative flex h-full w-full max-w-[430px] items-center overflow-hidden bg-[#F5F1E8] px-8 md:my-4 md:h-[calc(100dvh-32px)] md:rounded-[32px] md:border md:border-black/[0.06] md:shadow-frame">
-        <div key={page} className="mx-auto flex w-full max-w-[340px] flex-col">
-          <div className={page === 0 ? "min-h-[190px]" : "min-h-[390px]"}>
+        <div className="mx-auto flex w-full max-w-[340px] flex-col">
+          <div className="min-h-[190px]">
             <p className="whitespace-pre-line break-keep text-[16px] font-medium leading-[1.9] tracking-[-0.035em] text-[#171714]">
               {typedText}
               {!typingComplete && (
@@ -46,16 +48,13 @@ function GuestOnboardingGuide({ onComplete }: { onComplete: () => void }) {
           </div>
           <div className="mt-10 flex items-center justify-between border-t border-black/15 pt-5">
             <span className="text-[12px] font-semibold tracking-[0.16em] text-black/35">
-              0{page + 1} / 02
+              시작하면 개인정보 처리방침 및 이용약관에 동의하게 됩니다.
             </span>
             <button
               type="button"
               disabled={!typingComplete}
-              aria-label={page === 0 ? "다음 안내 보기" : "질문 시작하기"}
-              onClick={() => {
-                if (page === 0) setPage(1);
-                else onComplete();
-              }}
+              aria-label="질문 시작하기"
+              onClick={onComplete}
               className={`flex h-12 w-12 items-center justify-center transition-all duration-300 ${
                 typingComplete
                   ? "text-black active:translate-x-0.5"

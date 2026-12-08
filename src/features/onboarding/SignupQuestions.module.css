@@ -1,0 +1,111 @@
+.page[data-signup] {
+  --ink: #34322f;
+  --line: #bcb9b2;
+}
+.page[data-signup] > div[class*="blur-"] {
+  display: none;
+}
+.page[data-signup] .choices {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 350px;
+  margin-inline: auto;
+}
+
+.page[data-signup] .compact,
+.interests {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 16px;
+}
+.interests {
+  max-width: 350px;
+  margin-inline: auto;
+}
+.number {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.page[data-signup] .scale {
+  gap: 8px;
+  border: 0;
+}
+.page[data-signup] :is(.choices button, .scale button, .interestOption, [role="option"]) {
+  position: relative;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.page[data-signup] :is(.choices button, .interestOption) {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: left;
+  word-break: keep-all;
+}
+.page[data-signup] :is(.choices button, .scale button, .interestOption, [role="option"])::after {
+  content: "";
+  position: absolute;
+  inset: auto 4px 3px;
+  height: 2px;
+  background: #171716;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms ease-out;
+}
+.page[data-signup] :is(.choices button, .scale button, .interestOption)[aria-pressed="true"]::after,
+.page[data-signup] [role="option"][aria-selected="true"]::after {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .page[data-signup] button::after { transition: none; }
+}
+.page[data-signup] input[autocomplete="name"],
+.page[data-signup] textarea {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding-inline: 4px;
+  color: var(--ink);
+}
+.page[data-signup] textarea {
+  min-height: 135px;
+  font-size: 16px;
+  line-height: 1.7;
+}
+.page[data-signup] textarea:focus,
+.page[data-signup] input[autocomplete="name"]:focus {
+  border-bottom-color: var(--ink);
+}
+.page[data-signup] .birthday,
+.page[data-signup] label[for="question-flow-profile-photo"] {
+  background: transparent;
+  border-color: var(--line);
+  border-radius: 16px;
+  box-shadow: none;
+}
+.page[data-signup] label[for="question-flow-profile-photo"] span > span:first-child {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink);
+}
+.page[data-signup] input[type="file"]:focus-visible + label,
+.page[data-signup] button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.page[data-signup] .birthday .wheelSelection {
+  background-color: #eae5db;
+  border-color: #dad5cb;
+}

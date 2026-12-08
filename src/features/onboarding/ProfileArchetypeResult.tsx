@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   profileArchetypeBackgrounds,
   profileArchetypes,
+  profileArchetypeIds,
   type ProfileArchetypeId,
 } from "@/data/profileArchetypes";
 
@@ -42,7 +43,35 @@ function useTypedText(
   return visibleText;
 }
 
-export function ProfileArchetypeResult({
+type ResultProps = {
+  archetypeId: ProfileArchetypeId;
+  onContinue?: () => void;
+};
+
+export function ProfileArchetypeResult({ cycle = false, ...props }: ResultProps & { cycle?: boolean }) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (!cycle || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setIndex(profileArchetypeIds.length);
+      return;
+    }
+    let step = 0;
+    const timer = window.setInterval(() => {
+      setIndex(++step);
+      if (step >= profileArchetypeIds.length) window.clearInterval(timer);
+    }, 110);
+    return () => window.clearInterval(timer);
+  }, [cycle]);
+
+  if (cycle && index < profileArchetypeIds.length) {
+    return <section className="grid min-h-dvh place-items-center bg-black text-white" aria-label="나의 유형을 확인하고 있어요">
+      <span aria-hidden="true" className="font-serif text-4xl italic">{profileArchetypes[profileArchetypeIds[index]].koreanName}</span>
+    </section>;
+  }
+  return <RevealedResult {...props} />;
+}
+
+function RevealedResult({
   archetypeId,
   onContinue,
 }: {

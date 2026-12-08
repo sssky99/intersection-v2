@@ -58,7 +58,7 @@ export function GuestOnboardingImport({ userId }: { userId: string }) {
     }
   }, [router, userId, choosePhoto]);
   useEffect(() => { void save(); }, [save]);
-  if (type) return <ProfileArchetypeResult archetypeId={type} onContinue={() => router.replace(destination)} />;
+  if (type) return <ProfileArchetypeResult cycle archetypeId={type} onContinue={() => router.replace(destination)} />;
   return <section className="grid min-h-dvh place-content-center gap-5 px-7 text-center" aria-live="polite">
     <p>{error || "나의 유형을 확인하고 있어요."}</p>
     {error && <button onClick={choosePhoto}>사진 다시 선택하기</button>}

@@ -563,7 +563,7 @@ export function ApplicantCards({
                   <InfoPill label="MBTI" value={display(profile.mbti)} />
                   <InfoPill
                     label="성향 유형"
-                    value={<span className={profile.profile_experience_version === "preferences-v17" ? "text-blue-600" : undefined}>{adminProfileArchetypeLabel(profile)}</span>}
+                    value={<span className={(profile.profile_experience_version === "preferences-v17" || profile.profile_experience_version === "preferences-v18") ? "text-blue-600" : undefined}>{adminProfileArchetypeLabel(profile)}</span>}
                   />
                   <InfoPill
                     label="결제"

@@ -5,6 +5,7 @@ export const preferenceProfileVersion = "preferences-v16";
 
 const supportedPreferenceProfileVersions = new Set([
   "preferences-v17",
+  "preferences-v18",
   "preferences-v13",
   "preferences-v14",
   preferenceProfileVersion,

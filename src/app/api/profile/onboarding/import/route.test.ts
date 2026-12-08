@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { g
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: mocks.rpc, from: () => ({select: () => ({eq: () => ({single: mocks.single})})}) }) }));
 vi.mock("@/lib/funnelAnalytics", () => ({ safelyRecordServerFunnelEvent: vi.fn() }));
 const answers = localSignupQuestions.filter(q => !q.optional).map(q => ({
-  question_order: q.id, answer_text: q.inputKind === "name" ? "김테스트" : q.inputKind === "birthday" ? "2000-02-29" : null,
+  question_order: q.id, answer_text: q.inputKind === "name" ? "김테스트" : q.inputKind === "birthday" ? "2000-02-29" : q.type === "text" ? "테스트 응답" : null,
   answer_value: q.type === "single_choice" ? q.options![0] : null,
   answer_values: q.type === "multi_choice" ? [q.inputKind === "searchable_choices" ? "직접 입력" : q.options![0]] : null,
 }));
@@ -24,10 +24,10 @@ describe("signup after phone verification", () => {
   it("stores custom choices, basic details and a type after photo registration", async () => {
     const response = await POST(request());
     expect(response.status).toBe(200);
-    expect(mocks.rpc).toHaveBeenCalledWith("complete_signup_v17", expect.objectContaining({
+    expect(mocks.rpc).toHaveBeenCalledWith("complete_signup_v18", expect.objectContaining({
       p_phone:"01000000000", p_name:"김테스트", p_gender:"남성", p_birth_date:"2000-02-29",
       p_type:(await response.json()).profileArchetypeId,
-      p_answers:expect.arrayContaining([expect.objectContaining({question_order:2019, answer_values:["직접 입력"]})]),
+      p_answers:expect.arrayContaining([expect.objectContaining({question_order:2113, answer_text:"테스트 응답"})]),
     }));
   });
   it("rejects a signup without a saved photo", async () => {

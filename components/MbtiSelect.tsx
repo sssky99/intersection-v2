@@ -13,7 +13,9 @@ export { MBTI_UNKNOWN_VALUE, mbtiOptions } from "@/data/mbti";
 export function MbtiSelect({
   value,
   onChange,
+  numbered = false,
 }: {
+  numbered?: boolean;
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -77,7 +79,7 @@ export function MbtiSelect({
             transition={{ duration: 0.15 }}
             className="absolute bottom-[calc(100%+8px)] right-0 z-30 grid w-[210px] grid-cols-2 gap-1 rounded-2xl border border-black/10 bg-white p-2 shadow-[0_16px_40px_rgba(0,0,0,0.14)]"
           >
-            {mbtiOptions.map((option) => {
+            {mbtiOptions.map((option, index) => {
               const selected = value === option;
               const isUnknown = option === MBTI_UNKNOWN_VALUE;
 
@@ -89,7 +91,7 @@ export function MbtiSelect({
                   aria-selected={selected}
                   onClick={() => {
                     onChange(option);
-                    setOpen(false);
+                    if (!numbered) setOpen(false);
                   }}
                   className={`flex h-9 items-center justify-between rounded-xl px-3 text-xs font-semibold transition ${
                     isUnknown ? "col-span-2" : ""
@@ -99,8 +101,8 @@ export function MbtiSelect({
                       : "text-black/65 hover:bg-black/[0.045] hover:text-black"
                   }`}
                 >
-                  <span>{option}</span>
-                  {selected && <Check size={13} aria-hidden />}
+                  <span>{numbered && `${index + 1}. `}{option}</span>
+                  {selected && !numbered && <Check size={13} aria-hidden />}
                 </button>
               );
             })}

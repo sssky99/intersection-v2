@@ -13,6 +13,8 @@ import {
   useState,
 } from "react";
 import { MbtiSelect } from "@/components/MbtiSelect";
+import design from "./SignupQuestions.module.css";
+import mbtiStyles from "./SignupMbti.module.css";
 import { SearchableSignupChoices } from "./SearchableSignupChoices";
 import {
   conversationResultImageSrc,
@@ -235,7 +237,7 @@ function isBirthDateQuestion(question: ProfileQuestion) {
 }
 
 function isMbtiQuestion(question: ProfileQuestion) {
-  return question.id === 31 && question.question === "MBTI를 알려주세요.";
+  return question.inputKind === "mbti" || (question.id === 31 && question.question === "MBTI를 알려주세요.");
 }
 
 function birthDateParts(value: unknown) {
@@ -311,7 +313,7 @@ function WheelColumn({
 
   return (
     <div className="relative min-w-0 flex-1">
-      <div className="pointer-events-none absolute inset-x-1 top-1/2 h-12 -translate-y-1/2 rounded-[16px] border border-black/10 bg-white/60" />
+      <div className={cn(design.wheelSelection, "pointer-events-none absolute inset-x-1 top-1/2 h-12 -translate-y-1/2 rounded-[16px] border border-black/10 bg-white/60")} />
       <div
         ref={containerRef}
         onPointerDown={(event) => {
@@ -431,7 +433,7 @@ function BirthDateWheel({
   };
 
   return (
-    <div className="relative mx-auto mt-10 flex w-full max-w-[350px] gap-2 rounded-[24px] border border-black/[0.07] bg-white/45 p-3 shadow-[0_18px_50px_rgba(18,18,18,0.045)]">
+    <div className={cn(design.birthday, "relative mx-auto mt-10 flex w-full max-w-[350px] gap-2 rounded-[24px] border border-black/[0.07] bg-white/45 p-3 shadow-[0_18px_50px_rgba(18,18,18,0.045)]")}>
       <WheelColumn
         values={years}
         selected={parts.year}
@@ -806,17 +808,21 @@ export function QuestionFlow({
   const genderProgressPercent = isPreferenceFlow
     ? ((genderFlowOrder - 1) / totalFlowSteps) * 100
     : 0;
-  const photoProgressPercent = photoStepCount
+  const signupProgress = isGuest || (isPreview && showProfileArchetypeResult && !isPreferenceFlow);
+  const photoProgressPercent = signupProgress
+    ? perceivedProgress(questions.length + Number(Boolean(photoUrl)), totalFlowSteps)
+    : photoStepCount
     ? ((identityStepCount + questions.length + (photoUrl ? 1 : 0)) /
         totalFlowSteps) *
       100
     : 100;
   const answer = answers[question.id];
   const selectedValues = Array.isArray(answer?.value) ? answer.value : [];
+  const isInterestPicker = question.id === 2101 || question.id === 2103;
   const progressPercent = isPreferenceFlow
     ? ((questionFlowOffset + questionIndex) / totalFlowSteps) *
       100
-    : perceivedProgress(questionIndex, questions.length);
+    : perceivedProgress(questionIndex, signupProgress ? totalFlowSteps : questions.length);
   const textAnswer = typeof answer?.value === "string" ? (question.id === 36 ? countryAnswerText(answer.value) : answer.value) : "";
   const isAgeRange = isAgeRangeQuestion(question);
   const ageRangeYears = ageRangeYearsFromAnswer(answer?.value);
@@ -1689,15 +1695,39 @@ export function QuestionFlow({
     );
   }
 
+  const previousQuestionButton = (
+    <button
+      type="button"
+      aria-label="이전 질문"
+      disabled={saving || photoUploading || (!collectingPhoto && questionIndex === 0)}
+      onClick={() => {
+        setError(null);
+        setChoiceSearch("");
+        if (collectingPhoto) {
+          setQuestionIndex(questions.length - 1);
+          setPendingFinalAnswers(null);
+          setCollectingPhoto(false);
+        } else {
+          setQuestionIndex(current => Math.max(0, current - 1));
+        }
+      }}
+      className="inline-flex h-11 w-fit items-center gap-1 rounded-md px-1 text-sm text-black/65 hover:text-black focus-visible:outline-2 disabled:invisible"
+    >
+      <ChevronLeft size={17} aria-hidden />
+      {signupProgress && "이전 질문"}
+    </button>
+  );
+
   if (collectingPhoto) {
     return (
-      <section className="relative flex min-h-dvh flex-col overflow-hidden bg-[#F5F1E8] px-6 pb-5 pt-[calc(14px+env(safe-area-inset-top))] text-[#121212] md:min-h-[calc(100dvh-32px)]">
+      <section data-signup={signupProgress || undefined} className={cn(design.page, "relative flex min-h-dvh flex-col overflow-hidden bg-[#F5F1E8] px-6 pb-5 pt-[calc(14px+env(safe-area-inset-top))] text-[#121212] md:min-h-[calc(100dvh-32px)]")}>
         <div className="pointer-events-none absolute -right-24 top-24 h-64 w-64 rounded-full bg-accent/15 blur-[80px]" />
         <div className="pointer-events-none absolute -left-20 bottom-28 h-52 w-52 rounded-full bg-[#e8d9c6]/45 blur-[70px]" />
 
-        <header className="relative z-10 shrink-0 pt-10">
+        <header className={cn("relative z-10 shrink-0", !signupProgress && "pt-10")}>
+          {signupProgress && previousQuestionButton}
           <div
-            className="h-[5px] overflow-hidden rounded-full bg-black/[0.07]"
+            className={cn("h-[5px] overflow-hidden rounded-full bg-black/[0.07]", signupProgress && "mt-2")}
             role="progressbar"
             aria-label="전체 진행률"
             aria-valuemin={0}
@@ -1720,11 +1750,14 @@ export function QuestionFlow({
           className="relative z-10 flex flex-1 flex-col"
         >
           <div className="mt-[11vh] text-center">
+            {signupProgress && (
+              <p className="mb-2 text-[13px] font-semibold leading-5 text-black/55">마지막 질문이에요.</p>
+            )}
             <h1 className="mx-auto max-w-[350px] break-keep text-[25px] font-black leading-[1.34] tracking-[-0.035em] text-black/78">
-              당신의 사진을 등록해주세요.
+              {signupProgress ? "내 분위기를 알 수 있는 사진을 올려주세요." : "당신의 사진을 등록해주세요."}
             </h1>
             <p className="mx-auto mt-3 max-w-[330px] break-keep text-[13px] font-semibold leading-5 text-black/42">
-              나를 알아보기 쉬운 사진이면 충분해요.
+              {signupProgress ? <>함께하는 사람들이 알아볼 수 있는 사진을 올려주세요.<br />(나중에 바꿀 수 있어요.)</> : "나를 알아보기 쉬운 사진이면 충분해요."}
             </p>
           </div>
 
@@ -1799,6 +1832,7 @@ export function QuestionFlow({
   if (profileArchetypeResultId) {
     return (
       <ProfileArchetypeResult
+        cycle={signupProgress}
         archetypeId={profileArchetypeResultId}
         onContinue={() => {
           if (isPreview) {
@@ -1940,28 +1974,12 @@ export function QuestionFlow({
   }
 
   return (
-    <section className="relative flex min-h-dvh flex-col overflow-y-auto bg-[#F5F1E8] px-6 pb-5 pt-[calc(14px+env(safe-area-inset-top))] text-[#121212] md:min-h-[calc(100dvh-32px)]">
+    <section data-signup={signupProgress || undefined} className={cn(design.page, "relative flex min-h-dvh flex-col overflow-y-auto bg-[#F5F1E8] px-6 pb-5 pt-[calc(14px+env(safe-area-inset-top))] text-[#121212] md:min-h-[calc(100dvh-32px)]")}>
       <div className="pointer-events-none absolute -right-24 top-24 h-64 w-64 rounded-full bg-accent/15 blur-[80px]" />
       <div className="pointer-events-none absolute -left-20 bottom-28 h-52 w-52 rounded-full bg-[#e8d9c6]/45 blur-[70px]" />
       {!hideProgressHeader && (
       <header className="relative z-10 shrink-0">
-        <div className="grid grid-cols-[42px_1fr_42px] items-center">
-          <button
-            type="button"
-            aria-label="이전 질문"
-            disabled={questionIndex === 0 || saving}
-            onClick={() => {
-              setError(null);
-              setChoiceSearch("");
-              setQuestionIndex((current) => Math.max(0, current - 1));
-            }}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-black/55 transition hover:bg-black/[0.04] disabled:opacity-0"
-          >
-            <ChevronLeft size={18} aria-hidden />
-          </button>
-          <div />
-          <div />
-        </div>
+        {previousQuestionButton}
         <div
           className="mt-2 h-[5px] overflow-hidden rounded-full bg-black/[0.07]"
           role="progressbar"
@@ -2005,6 +2023,7 @@ export function QuestionFlow({
             {question.description && (
               <p className="mx-auto mt-3 max-w-[340px] whitespace-pre-line break-keep text-[13px] font-semibold leading-6 text-black/45">
                 {question.description}
+                {isInterestPicker && <span aria-live="polite" className="ml-2 border-l border-black/20 pl-2 tabular-nums text-[#514e48]">{selectedValues.length} / {question.maxSelections}</span>}
               </p>
             )}
             {question.prompt && question.prompt !== question.description && (deferIdentity || question.id === 37) && (
@@ -2027,8 +2046,8 @@ export function QuestionFlow({
 
 
           {isMbtiQuestion(question) && (
-            <div className="mx-auto my-auto w-full max-w-[340px] pb-16 pt-10">
-              <MbtiSelect
+            <div className={`${mbtiStyles.picker} mx-auto my-auto w-full max-w-[340px] pb-16 pt-10`}>
+              <MbtiSelect numbered={signupProgress}
                 value={typeof answer?.value === "string" ? answer.value : ""}
                 onChange={(mbti) => {
                   setError(null);
@@ -2042,7 +2061,7 @@ export function QuestionFlow({
             usesNumericScale ? (
               <div className="my-auto pb-14 pt-10">
                 <div
-                  className="grid border-t border-black/20 pt-5"
+                  className={cn(design.scale, "grid border-t border-black/20 pt-5")}
                   style={{
                     gridTemplateColumns: `repeat(${scaleOptions.length}, minmax(0, 1fr))`,
                   }}
@@ -2058,6 +2077,7 @@ export function QuestionFlow({
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.06 + index * 0.035 }}
                         whileTap={!saving ? { scale: 0.94 } : undefined}
+                        aria-pressed={selected}
                         disabled={saving}
                         onClick={() => void selectSingle(value)}
                         className={cn(
@@ -2067,7 +2087,7 @@ export function QuestionFlow({
                             : "text-black/38 hover:text-black/70",
                         )}
                       >
-                        {optionLabel(option)}
+                        {optionLabel(option)}{signupProgress && "."}
                       </motion.button>
                     );
                   })}
@@ -2084,6 +2104,8 @@ export function QuestionFlow({
             ) : (
               <div
                 className={cn(
+                  design.choices,
+                  (question.id === 2030 || question.id === 2109) && design.compact,
                   "my-auto pb-8 pt-8",
                   question.optionColumns === 2
                     ? "grid grid-cols-2 gap-3"
@@ -2101,6 +2123,7 @@ export function QuestionFlow({
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.08 + index * 0.07 }}
                     whileTap={!saving ? { scale: 0.985 } : undefined}
+                    aria-pressed={selected}
                     disabled={saving}
                     onClick={() => void selectSingle(value)}
                     className={cn(
@@ -2114,6 +2137,7 @@ export function QuestionFlow({
                         : "border-black/[0.07] bg-[#FCFAF6] text-black/68 shadow-[0_12px_35px_rgba(39,34,24,0.04)] hover:border-black/15",
                     )}
                   >
+                    {signupProgress && <span className={design.number}>{index + 1}.</span>}
                     <span className="font-question-option max-w-[310px] text-[15px] font-normal leading-[1.6] tracking-normal">
                       {optionLabel(option)}
                     </span>
@@ -2129,8 +2153,8 @@ export function QuestionFlow({
           )}
           {!isBirthDate && question.type === "multi_choice" && question.inputKind !== "searchable_choices" && (
             <div className="mt-8 pb-24">
-              <div className={cn("grid gap-3", question.optionColumns === 1 ? "grid-cols-1" : "grid-cols-2")}>
-                {(question.options ?? []).map((option) => {
+              <div className={isInterestPicker ? design.interests : cn("grid gap-3", question.optionColumns === 1 ? "grid-cols-1" : "grid-cols-2")}>
+                {(question.options ?? []).map((option, index) => {
                   const value = optionValue(option);
                   const priorityIndex = selectedValues.indexOf(value);
                   const selected = priorityIndex !== -1;
@@ -2141,7 +2165,8 @@ export function QuestionFlow({
                       type="button"
                       whileTap={{ scale: 0.97 }}
                       onClick={() => toggleMultiple(value)}
-                      className={cn(
+                      aria-pressed={selected}
+                      className={isInterestPicker ? design.interestOption : cn(
                         "relative flex items-center justify-center rounded-[22px] border px-3 py-4 text-center backdrop-blur transition",
                         question.optionColumns === 1 ? "min-h-[58px]" : "min-h-[76px]",
                         exclusive && question.optionColumns === undefined && "col-span-2 min-h-[58px]",
@@ -2150,15 +2175,16 @@ export function QuestionFlow({
                           : "border-black/[0.07] bg-[#FCFAF6] text-black/65 shadow-[0_10px_28px_rgba(39,34,24,0.04)]",
                       )}
                     >
+                      {isInterestPicker && <span className={design.number}>{index + 1}.</span>}
                       <span className="font-question-option text-[15px] font-normal leading-[1.6] tracking-normal">
                         {optionLabel(option)}
                       </span>
-                      {selected && !exclusive && (
+                      {selected && !exclusive && !isInterestPicker && (
                         <span className="absolute right-2 top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-black px-1 text-[9px] font-black text-[#FCFAF6]">
                           {priorityIndex + 1}
                         </span>
                       )}
-                      {selected && exclusive && <Check className="ml-2" size={15} />}
+                      {selected && exclusive && !isInterestPicker && <Check className="ml-2" size={15} />}
                     </motion.button>
                   );
                 })}
@@ -2180,7 +2206,8 @@ export function QuestionFlow({
                       otherText: event.target.value,
                     })
                   }
-                  className="mt-3 h-14 w-full rounded-[20px] border border-black/[0.09] bg-[#FCFAF6] px-5 text-[13px] font-semibold text-black/72 outline-none placeholder:text-black/28 focus:border-black/25"
+                  aria-label={question.detailPrompt || "직접 입력"}
+                  className={isInterestPicker ? "mx-auto block h-12 w-full max-w-[350px] border-b border-[#77746e] bg-transparent px-2 text-[15px] text-[#34322f] placeholder:text-black/45 focus:border-black" : "mt-3 h-14 w-full rounded-[20px] border border-black/[0.09] bg-[#FCFAF6] px-5 text-[13px] font-semibold text-black/72 outline-none placeholder:text-black/28 focus:border-black/25"}
                 />
                 </label>
               )}
