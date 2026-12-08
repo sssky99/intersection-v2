@@ -29,10 +29,12 @@ export async function POST(request: Request) {
     }
     rows.set(row.question_order, row);
   }
-  if (!localSignupQuestions.every(q => validQuestionAnswer(q, rows.get(q.id)))) {
+  // V18 drafts completed before the group-photo question can still be saved.
+  const questions = localSignupQuestions.filter(q => q.id !== 2119 || rows.has(q.id));
+  if (!questions.every(q => validQuestionAnswer(q, rows.get(q.id)))) {
     return NextResponse.json({ error: "가입 질문을 모두 확인해 주세요." }, { status: 400 });
   }
-  const answers = localSignupQuestions.flatMap(q => {
+  const answers = questions.flatMap(q => {
     const row = rows.get(q.id);
     return row ? [{ question_order: q.id, category: q.category, question_type: q.type,
       answer_value: q.type === "single_choice" ? row.answer_value : null,
