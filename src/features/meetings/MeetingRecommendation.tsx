@@ -1212,7 +1212,7 @@ function MeetingDateApplicationFlow({
     setMembershipSheetOpen(false);
     setSelectedTicket(ticket);
     setError(null);
-    setScreen("ticket");
+    setScreen("unlock");
     trackEvent("meeting_ticket_detail_open", {
       ticket_instance_id: ticket.id,
       meeting_date: ticket.date,
