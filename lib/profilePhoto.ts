@@ -22,7 +22,7 @@ async function loadImage(file: File) {
   }
 }
 
-async function compressProfilePhoto(file: File) {
+export async function compressProfilePhoto(file: File) {
   try {
     const image = await loadImage(file);
     const scale = Math.min(

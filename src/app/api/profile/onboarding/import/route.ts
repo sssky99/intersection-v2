@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { attachDraftPhoto, photoDraftCookie } from "@/lib/server/guestPhotoDraft";
 import { localSignupQuestions, signupQuestionnaireVersion } from "@/data/localSignupQuestions";
 import { classifyLocalSignup } from "@/data/localSignupArchetype";
 import { safelyRecordServerFunnelEvent } from "@/lib/funnelAnalytics";
@@ -48,8 +49,19 @@ export async function POST(request: Request) {
     .select("profile_completed, photo_url").eq("user_id", user.id).single();
   if (lookupError || !profile) return NextResponse.json({ error: "프로필을 확인하지 못했어요." }, { status: 500 });
   if (profile.profile_completed) return NextResponse.json({ existing: true }, { status: 409 });
-  if (!profile.photo_url?.trim()) return NextResponse.json({ error: "프로필 사진을 등록해 주세요." }, { status: 400 });
-  const { data: saved, error } = await admin.rpc("complete_signup_v18", {
+  let stagedPhotoUrl: string | false = false;
+  if (body.photoDraftId) {
+    try {
+      stagedPhotoUrl = await attachDraftPhoto(request, body.photoDraftId, user.id);
+      if (!stagedPhotoUrl) {
+        return NextResponse.json({ error: "임시 사진이 만료되었거나 이 브라우저에서 확인되지 않아요. 사진을 다시 선택해 주세요." }, { status: 410 });
+      }
+    } catch {
+      return NextResponse.json({ error: "사진 연결이 지연되고 있어요. 다시 시도해 주세요." }, { status: 503 });
+    }
+  } else if (!profile.photo_url?.trim()) return NextResponse.json({ error: "프로필 사진을 등록해 주세요." }, { status: 400 });
+  const { data: saved, error } = await admin.rpc(stagedPhotoUrl ? "complete_signup_v18_with_photo" : "complete_signup_v18", {
+    ...(stagedPhotoUrl ? { p_photo_url: stagedPhotoUrl, p_photo_id: body.photoDraftId } : {}),
     p_user_id: user.id, p_phone: phone, p_name: rows.get(2001)!.answer_text!.trim(),
     p_gender: rows.get(2030)!.answer_value === "남자" ? "남성" : "여성",
     p_birth_date: rows.get(2029)!.answer_text, p_type: profileArchetypeId, p_answers: answers,
@@ -59,5 +71,9 @@ export async function POST(request: Request) {
   await safelyRecordServerFunnelEvent({ sessionId: body.analyticsSessionId, profileId: user.id,
     eventName: "questions_complete", path: "/api/profile/onboarding/import",
     metadata: { mode: "guest_import", questionnaire_version: signupQuestionnaireVersion }, createdAt: new Date().toISOString() });
-  return NextResponse.json({ ok: true, profileArchetypeId });
+  const response = NextResponse.json({ ok: true, profileArchetypeId });
+  if (body.photoDraftId) {
+    response.cookies.set(photoDraftCookie(body.photoDraftId), "", { path: "/api/profile/onboarding", maxAge: 0 });
+  }
+  return response;
 }

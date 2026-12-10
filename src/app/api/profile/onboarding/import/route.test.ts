@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { localSignupQuestions, signupQuestionnaireVersion } from "@/data/localSignupQuestions";
 import { POST } from "./route";
 
-const mocks = vi.hoisted(() => ({ single: vi.fn(), rpc: vi.fn(), getUser: vi.fn() }));
+const mocks = vi.hoisted(() => ({ single: vi.fn(), rpc: vi.fn(), getUser: vi.fn(), attach: vi.fn() }));
+vi.mock("@/lib/server/guestPhotoDraft", () => ({ attachDraftPhoto: mocks.attach, photoDraftCookie: (id: string) => "signup_photo_" + id }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: mocks.getUser } }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: mocks.rpc, from: () => ({select: () => ({eq: () => ({single: mocks.single})})}) }) }));
 vi.mock("@/lib/funnelAnalytics", () => ({ safelyRecordServerFunnelEvent: vi.fn() }));
@@ -11,8 +12,8 @@ const answers = localSignupQuestions.filter(q => !q.optional).map(q => ({
   answer_value: q.type === "single_choice" ? q.options![0] : null,
   answer_values: q.type === "multi_choice" ? [q.inputKind === "searchable_choices" ? "직접 입력" : q.options![0]] : null,
 }));
-function request(rows = answers, version = signupQuestionnaireVersion as string) {
-  return new Request("http://localhost/api/profile/onboarding/import", {method: "POST", body: JSON.stringify({ answers: rows, questionnaireVersion: version })});
+function request(rows = answers, version = signupQuestionnaireVersion as string, photoDraftId?: string) {
+  return new Request("http://localhost/api/profile/onboarding/import", {method: "POST", body: JSON.stringify({ answers: rows, questionnaireVersion: version, photoDraftId })});
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -21,6 +22,22 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({data: true});
 });
 describe("signup after phone verification", () => {
+  it("links a staged photo and the verified profile in one save", async () => {
+    mocks.single.mockResolvedValue({data:{profile_completed:false,photo_url:null}});
+    mocks.attach.mockResolvedValue("stored-photo");
+    expect((await POST(request(undefined, undefined, "draft"))).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("complete_signup_v18_with_photo", expect.objectContaining({p_photo_url:"stored-photo", p_user_id:"member", p_photo_id:"draft"}));
+  });
+  it("lets a guest reselect an expired photo without saving an incomplete profile", async () => {
+    mocks.attach.mockResolvedValue(false);
+    expect((await POST(request(undefined, undefined, "draft"))).status).toBe(410);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("never attaches a staged photo to an already completed profile", async () => {
+    mocks.single.mockResolvedValue({data:{profile_completed:true,photo_url:"original-photo"}});
+    expect((await POST(request(undefined, undefined, "draft"))).status).toBe(409);
+    expect(mocks.attach).not.toHaveBeenCalled();
+  });
   it("stores custom choices, basic details and a type after photo registration", async () => {
     const response = await POST(request());
     expect(response.status).toBe(200);

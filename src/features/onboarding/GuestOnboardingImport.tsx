@@ -15,7 +15,7 @@ export function GuestOnboardingImport({ userId }: { userId: string }) {
   const uploaded = useRef<string | null>(null);
   const choosePhoto = useCallback(() => {
     const draft = loadGuestOnboardingDraft();
-    saveGuestOnboardingDraft({ ...draft, phase: "questions" });
+    saveGuestOnboardingDraft({ ...draft, photoDraftId: undefined, phase: "questions" });
     router.replace("/onboarding/start");
   }, [router]);
   const save = useCallback(async () => {
@@ -28,7 +28,7 @@ export function GuestOnboardingImport({ userId }: { userId: string }) {
         router.replace("/onboarding/start");
         return;
       }
-      if (uploaded.current !== draft.id) {
+      if (!draft.photoDraftId && uploaded.current !== draft.id) {
         const file = await loadGuestProfilePhoto(draft.id);
         if (!file) { choosePhoto(); return; }
         await uploadProfilePhoto(userId, file);
@@ -36,7 +36,7 @@ export function GuestOnboardingImport({ userId }: { userId: string }) {
       }
       const { response, body } = await fetchJsonWithTimeout<{ existing?: boolean; profileArchetypeId?: unknown; error?: string }>(
         "/api/profile/onboarding/import", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answers: draft.answers, questionnaireVersion: draft.questionnaireVersion, analyticsSessionId: analyticsSessionId() }) });
+          body: JSON.stringify({ answers: draft.answers, photoDraftId: draft.photoDraftId, questionnaireVersion: draft.questionnaireVersion, analyticsSessionId: analyticsSessionId() }) });
       if (response.status === 409 && body?.existing) {
         await clearGuestOnboardingDraft();
         router.replace("/meetings?tab=recommend");

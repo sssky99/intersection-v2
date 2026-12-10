@@ -24,17 +24,17 @@ export type GuestOnboardingDraft = {
   answers: StoredAnswerRow[];
   profile: GuestBasicInfo;
   resultId?: string;
+  photoDraftId?: string;
   returnMeetingDate?: string;
   updatedAt: string;
 };
 
 type StoredPhoto = {
   draftId: string;
-  blob: Blob;
   name: string;
   type: string;
   lastModified: number;
-};
+} & ({ bytes: ArrayBuffer } | { blob: Blob });
 
 export const emptyGuestBasicInfo: GuestBasicInfo = {
   name: "",
@@ -109,6 +109,7 @@ export function loadGuestOnboardingDraft(): GuestOnboardingDraft {
         ? parsed.answers.filter(isStoredAnswerRow)
         : [],
       resultId: typeof parsed.resultId === "string" ? parsed.resultId : undefined,
+      photoDraftId: typeof parsed.photoDraftId === "string" ? parsed.photoDraftId : undefined,
       profile: profileFromUnknown(parsed.profile),
       returnMeetingDate:
         typeof parsed.returnMeetingDate === "string"
@@ -165,19 +166,6 @@ async function withPhotoStore<T>(
   }
 }
 
-export async function saveGuestProfilePhoto(file: File, draftId: string) {
-  const storedPhoto: StoredPhoto = {
-    draftId,
-    blob: file,
-    name: file.name,
-    type: file.type,
-    lastModified: file.lastModified,
-  };
-  await withPhotoStore("readwrite", (store) =>
-    store.put(storedPhoto, PHOTO_KEY),
-  );
-}
-
 export async function loadGuestProfilePhoto(draftId: string) {
   if (typeof window === "undefined" || !window.indexedDB) return null;
   try {
@@ -185,9 +173,11 @@ export async function loadGuestProfilePhoto(draftId: string) {
       "readonly",
       (store) => store.get(PHOTO_KEY),
     );
-    if (!stored?.blob || stored.draftId !== draftId) return null;
-    return new File([stored.blob], stored.name || "profile-photo", {
-      type: stored.type || stored.blob.type,
+    if (!stored || stored.draftId !== draftId) return null;
+    const content = "bytes" in stored ? stored.bytes : stored.blob;
+    if (!content) return null;
+    return new File([content], stored.name || "profile-photo", {
+      type: stored.type || ("blob" in stored ? stored.blob.type : ""),
       lastModified: stored.lastModified || Date.now(),
     });
   } catch {

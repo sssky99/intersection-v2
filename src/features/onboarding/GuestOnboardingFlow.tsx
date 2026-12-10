@@ -9,11 +9,12 @@ import { PreferenceQuestionFlow } from "@/features/onboarding/TableCardSurveyPre
 import {
   loadGuestOnboardingDraft,
   loadGuestProfilePhoto,
-  saveGuestProfilePhoto,
   saveGuestOnboardingDraft,
   type GuestOnboardingDraft,
 } from "@/lib/guestOnboarding";
 import { recordSignupResultStep } from "@/lib/signupResultTracking";
+import { compressProfilePhoto } from "@/lib/profilePhoto";
+import { fetchJsonWithTimeout } from "@/lib/fetchJsonWithTimeout";
 import { trackEvent } from "@/lib/analytics";
 import type { StoredAnswerRow } from "@/types/question";
 
@@ -81,9 +82,12 @@ export function GuestOnboardingFlow() {
     let active = true;
     let url = "";
     const storedDraft = loadGuestOnboardingDraft();
-    void loadGuestProfilePhoto(storedDraft.id).then(file => {
+    const legacyPhoto = storedDraft.photoDraftId ? Promise.resolve(null) : loadGuestProfilePhoto(storedDraft.id);
+    void legacyPhoto.then(file => {
       if (!active) return;
-      if (file) {
+      if (storedDraft.photoDraftId) {
+        setInitialPhotoUrl("/api/profile/onboarding/photo-draft?id=" + encodeURIComponent(storedDraft.photoDraftId));
+      } else if (file) {
         url = URL.createObjectURL(file);
         setInitialPhotoUrl(url);
       } else if (storedDraft.phase === "auth" || storedDraft.phase === "result") {
@@ -158,7 +162,15 @@ export function GuestOnboardingFlow() {
         initialGender={draft.profile.gender}
         initialRows={draft.answers}
         initialPhotoUrl={initialPhotoUrl}
-        onGuestPhotoChange={file => saveGuestProfilePhoto(file, draft.id)}
+        onGuestPhotoChange={async file => {
+          const prepared = await compressProfilePhoto(file);
+          if (prepared.size > 4 * 1024 * 1024) throw new Error("사진을 충분히 줄이지 못했어요. 더 작은 사진을 선택해 주세요.");
+          const { response, body: result } = await fetchJsonWithTimeout<{ id?: string; error?: string }>("/api/profile/onboarding/photo-draft", {
+            method: "POST", headers: { "Content-Type": prepared.type }, body: prepared,
+          }, 45000).catch(() => { throw new Error("연결을 확인하고 사진을 다시 선택해 주세요."); });
+          if (!response.ok || !result?.id) throw new Error(result?.error || "사진을 저장하지 못했어요. 다시 시도해 주세요.");
+          updateDraft(current => ({ ...current, photoDraftId: result.id }));
+        }}
         mode="guest"
         onGuestDraftChange={handleAnswerDraftChange}
         onGuestComplete={handleQuestionsComplete}
