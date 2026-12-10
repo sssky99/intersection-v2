@@ -12,7 +12,8 @@ function scoreAnswers(answers: Map<number, StoredAnswerRow>) {
   const expectation = answers.get(2105)?.answer_value;
   const wants = (index: number) => Number(expectation === signupExpectations[index]);
   const photo = answers.get(2119)?.answer_value;
-  const photoBonus = (index: number, points = 2) => photo === groupPhotoOptions[index] ? points : 0;
+  // From the December 10 scoring revision, option 0 is neutral. Previously saved types keep their original assignment (+1 stoic under the prior rule).
+  const photoBonus = (index: number) => photo === groupPhotoOptions[index] ? 2 : 0;
   const initiative = answers.get(2108)?.answer_value;
   const initiates = initiative ? (Number(initiative) - 1) / 4 : 0;
   const waits = initiative ? 1 - initiates : 0;
@@ -23,7 +24,7 @@ function scoreAnswers(answers: Map<number, StoredAnswerRow>) {
     bohemian: photoBonus(1) + 2 * likesAny("여행") + likesAny("음악", "음악 감상") + wants(2),
     adventurer: 2 * likesAny("운동·스포츠", "스포츠") + likesAny("여행") + initiates,
     experientialist: 2 * wants(2) + likesAny("산책·나들이", "맛집·카페") + initiates,
-    stoic: photoBonus(0, 1) + 2 * likesAny("집에서 쉬기") + likesAny("독서", "책") + waits,
+    stoic: 2 * likesAny("집에서 쉬기") + likesAny("독서", "책") + waits,
     searcher: 2 * wants(1) + likesAny("책", "독서") + waits,
     idealist: 2 * wants(4) + 2 * wants(0) + likesAny("연애·관계") + reassures,
     artisan: Number(answers.get(2109)?.answer_value === "디자인·예술") + 2 * likesAny("요리·만들기", "전시·공연") + wants(0) + likesAny("음악", "음악 감상"),

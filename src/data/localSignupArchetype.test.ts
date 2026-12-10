@@ -16,6 +16,9 @@ it("uses independent questions to break a tie in total points", () => {
   expect(classifyLocalSignup([photo, topic, answer(2103, ["여행"])])).toBe("bohemian");
 });
 
-it("gives the practical photo suggestion less weight than a two-point preference", () => {
-  expect(classifyLocalSignup([answer(2119, groupPhotoOptions[0]), answer(2101, ["일·커리어"])])).toBe("visionary");
+it("treats setting up the phone as neutral, including when reading ties another interest", () => {
+  const interests = answer(2101, ["연애·관계", "책"]);
+  const photo = answer(2119, groupPhotoOptions[0]);
+  expect(classifyLocalSignup([interests, photo])).toBe(classifyLocalSignup([interests]));
+  expect(classifyLocalSignup([answer(2103, ["독서"]), photo])).toBe("stoic");
 });
