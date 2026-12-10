@@ -19,16 +19,16 @@ export type ProfileArchetypeId = (typeof profileArchetypeIds)[number];
 export const profileArchetypeVersion = "profile-archetypes-v2";
 
 export const profileArchetypeBackgrounds: Record<ProfileArchetypeId, string> = {
-  romantic: "/images/profile-archetypes/romantic.jpg",
-  sentimental: "/images/profile-archetypes/sentimental.jpg",
-  bohemian: "/images/profile-archetypes/bohemian.jpg",
-  adventurer: "/images/profile-archetypes/adventurer.jpg",
-  experientialist: "/images/profile-archetypes/experientialist.jpg",
-  stoic: "/images/profile-archetypes/stoic.jpg",
-  searcher: "/images/profile-archetypes/searcher.jpg",
-  idealist: "/images/profile-archetypes/idealist.jpg",
-  artisan: "/images/profile-archetypes/artisan.jpg",
-  visionary: "/images/profile-archetypes/visionary.jpg",
+  romantic: "/images/profile-archetypes/romantic-oil.webp",
+  sentimental: "/images/profile-archetypes/sentimental-oil.webp",
+  bohemian: "/images/profile-archetypes/bohemian-oil.webp",
+  adventurer: "/images/profile-archetypes/adventurer-oil.webp",
+  experientialist: "/images/profile-archetypes/experientialist-oil.webp",
+  stoic: "/images/profile-archetypes/stoic-oil.webp",
+  searcher: "/images/profile-archetypes/searcher-oil.webp",
+  idealist: "/images/profile-archetypes/idealist-oil.webp",
+  artisan: "/images/profile-archetypes/artisan-oil.webp",
+  visionary: "/images/profile-archetypes/visionary-oil.webp",
 };
 
 export function isProfileArchetypeId(

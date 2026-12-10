@@ -169,7 +169,7 @@ export function GuestOnboardingFlow() {
   if (draft.phase === "result") {
     return <ProfileArchetypeResult cycle archetypeId={classifyLocalSignup(draft.answers)}
       onReveal={() => recordSignupResultStep(draft.resultId, "view")}
-      continueLabel="답변 저장하기" onContinue={() => {
+      continueLabel="continue..." onContinue={() => {
         recordSignupResultStep(draft.resultId, "save");
         trackEvent("guest_profile_ready_for_auth", { source: "guest_onboarding" });
         updateDraft(current => ({ ...current, phase: "auth" }));
@@ -182,6 +182,7 @@ export function GuestOnboardingFlow() {
         initialHasSeenIntro
         trackLandingView={false}
         completionPath="/onboarding/import"
+        signupArchetype={classifyLocalSignup(draft.answers)}
         signupResultId={draft.resultId}
         authSource="guest_onboarding_complete"
       />

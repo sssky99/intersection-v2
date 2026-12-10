@@ -1,5 +1,8 @@
 "use client";
 
+import Image from "next/image";
+import { profileArchetypeBackgrounds, type ProfileArchetypeId } from "@/data/profileArchetypes";
+import { ArchetypeShade } from "@/features/onboarding/ArchetypeShade";
 import { ArrowLeft, ArrowRight, Volume2, VolumeX } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { onboardingGuides } from "@/data/onboardingGuides";
@@ -35,6 +38,7 @@ type FiftyQLandingClientProps = {
   completionPath?: string;
   authSource?: string;
   signupResultId?: string;
+  signupArchetype?: ProfileArchetypeId;
 };
 
 function useTypedText(text: string, active: boolean, interval = 58) {
@@ -99,6 +103,7 @@ export function FiftyQLandingClient({
   completionPath,
   authSource = "landing",
   signupResultId,
+  signupArchetype,
 }: FiftyQLandingClientProps) {
   const introVideoRef = useRef<HTMLVideoElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
@@ -127,7 +132,9 @@ export function FiftyQLandingClient({
     string | undefined
   >(undefined);
   const resolvedCompletionPath = completionPath ?? queryCompletionPath;
+  const painted = Boolean(signupArchetype);
   const signupAuth = authSource === "guest_onboarding_complete";
+  const inputColors = painted ? "border-white/45 text-white placeholder:text-white/50 focus:border-white" : "border-black/25 text-black placeholder:text-black/18 focus:border-black";
   const prompt = step === "phone" && signupAuth
     ? "휴대폰 번호를 인증하면 답변이 저장돼요. 다음에도 내 프로필로 바로 시작할 수 있어요."
     : step === "phone" ? phonePrompt : otpPrompt;
@@ -233,13 +240,14 @@ export function FiftyQLandingClient({
       return;
     }
 
+    if (previewPhoneOnly) return;
     phoneInputViewTrackedRef.current = true;
     trackEvent("phone_input_view", {
       intro_status: initialHasSeenIntro
         ? "completed_previous_visit"
         : "completed_this_visit",
     });
-  }, [authChecked, guidePage, initialHasSeenIntro, isAuthContentVisible, step]);
+  }, [authChecked, guidePage, initialHasSeenIntro, isAuthContentVisible, step, previewPhoneOnly]);
 
   useEffect(() => {
     if (!isPromptTypingComplete || guidePage !== null) return;
@@ -405,7 +413,10 @@ export function FiftyQLandingClient({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (previewPhoneOnly) return;
+    if (previewPhoneOnly) {
+      if (painted && canContinue && step === "phone") setStep("otp");
+      return;
+    }
     if (!authChecked || !canContinue || isSubmitting || isAuthenticated) return;
     setIsSubmitting(true);
     setError("");
@@ -449,13 +460,17 @@ export function FiftyQLandingClient({
   };
 
   return (
-    <main className="flex h-dvh min-h-[640px] justify-center overflow-hidden bg-[#e9e9e5] text-[#121212] md:px-4">
+    <div className={painted ? "relative min-h-dvh bg-black text-white md:min-h-[calc(100dvh-32px)]" : "flex h-dvh min-h-[640px] justify-center overflow-hidden bg-[#e9e9e5] text-[#121212] md:px-4"}>
       <section
         aria-label="교집합 전화번호 로그인"
-        className={`relative h-full w-full max-w-[430px] overflow-hidden transition-colors duration-[1400ms] md:my-4 md:h-[calc(100dvh-32px)] md:rounded-[32px] md:border md:border-black/[0.06] md:shadow-frame ${
+        className={painted ? "relative min-h-dvh w-full bg-black md:min-h-[calc(100dvh-32px)]" : `relative h-full w-full max-w-[430px] overflow-hidden transition-colors duration-[1400ms] md:my-4 md:h-[calc(100dvh-32px)] md:rounded-[32px] md:border md:border-black/[0.06] md:shadow-frame ${
           isAuthVisible ? "bg-[#F5F1E8]" : "bg-black"
         }`}
       >
+        {signupArchetype && <>
+          <Image src={profileArchetypeBackgrounds[signupArchetype]} alt="" fill priority sizes="(max-width: 430px) 100vw, 430px" className="object-cover" />
+          <ArchetypeShade dark />
+        </>}
         {!initialHasSeenIntro && (
           <video
             ref={introVideoRef}
@@ -497,7 +512,7 @@ export function FiftyQLandingClient({
                 {authCheckFailed ? (error || "로그인 상태를 확인하지 못했어요. 잠시 후 다시 확인해 주세요.") : "기존 로그인 상태를 확인하고 있어요."}
               </p>
               {authCheckFailed && (failureCode === "ACCOUNT_BLOCKED"
-                ? <a href="https://pf.kakao.com/_xnweQn/chat" className="mt-6 inline-block rounded-full bg-[#FEE500] px-6 py-3 text-sm font-semibold">카카오톡 채널 문의하기</a>
+                ? <a href="https://pf.kakao.com/_xnweQn/chat" className="mt-6 inline-block rounded-full bg-[#FEE500] text-black px-6 py-3 text-sm font-semibold">카카오톡 채널 문의하기</a>
                 : <button type="button" className="mt-6 rounded-full border border-black/20 px-6 py-3 text-sm font-semibold" onClick={() => { setError(""); setFailureCode(null); setAuthCheckFailed(false); setAuthCheckAttempt((value) => value + 1); }}>다시 확인</button>)}
             </div>
           ) : guidePage === null ? (
@@ -505,11 +520,11 @@ export function FiftyQLandingClient({
             <div className="mb-14 min-h-[74px]">
               <p
                 key={`${step}-${promptKey}`}
-                className="break-keep text-[22px] font-semibold leading-[1.42] tracking-[-0.045em] text-[#171714]"
+                className={`break-keep text-[22px] font-semibold leading-[1.42] tracking-[-0.045em] ${painted ? "text-white" : "text-[#171714]"}`}
               >
                 {typedPrompt}
                 {typedPrompt.length < prompt.length && (
-                  <span className="ml-1 inline-block h-[0.9em] w-px animate-pulse bg-black/55 align-[-0.05em]" />
+                  <span className="ml-1 inline-block h-[0.9em] w-px animate-pulse bg-current align-[-0.05em] opacity-55" />
                 )}
               </p>
             </div>
@@ -531,9 +546,9 @@ export function FiftyQLandingClient({
                     autoComplete="tel"
                     aria-label="전화 번호"
                     placeholder="010-0000-0000"
-                    className="h-16 w-full border-b border-black/25 bg-transparent px-1 text-[24px] font-medium tracking-[-0.025em] text-black outline-none placeholder:text-black/18 focus:border-black"
+                    className={`h-16 w-full border-b bg-transparent px-1 text-[24px] font-medium tracking-[-0.025em] outline-none ${inputColors}`}
                   />
-                  <p className="mt-3 break-keep px-1 text-[11px] font-medium leading-[1.55] tracking-[-0.025em] text-black/45">
+                  <p className={`mt-3 break-keep px-1 text-[11px] font-medium leading-[1.55] tracking-[-0.025em] ${painted ? "text-white/75" : "text-black/45"}`}>
                     (계속 진행하면 교집합의 모임/경험 초대 안내를 문자(SMS)로
                     받는 것에 동의하게 됩니다. 언제든지 수신거부라고 문자로
                     보내 수신을 취소할 수 있습니다.)
@@ -548,7 +563,7 @@ export function FiftyQLandingClient({
                   autoComplete="one-time-code"
                   aria-label="6자리 인증 번호"
                   placeholder="000000"
-                  className="h-16 w-full border-b border-black/25 bg-transparent px-1 text-[24px] font-semibold tracking-[0.18em] text-black outline-none placeholder:text-black/15 focus:border-black"
+                  className={`h-16 w-full border-b bg-transparent px-1 text-[24px] font-semibold tracking-[0.18em] outline-none ${inputColors}`}
                 />
               )}
             </div>
@@ -558,7 +573,7 @@ export function FiftyQLandingClient({
                 <button
                   type="button"
                   onClick={returnToPhone}
-                  className="flex items-center gap-1 text-[13px] font-medium text-black/45 transition hover:text-black"
+                  className={`flex items-center gap-1 text-[13px] font-medium transition ${painted ? "text-white/80 hover:text-white" : "text-black/45 hover:text-black"}`}
                 >
                   <ArrowLeft size={14} /> 번호 다시 입력
                 </button>
@@ -568,7 +583,7 @@ export function FiftyQLandingClient({
               {error && (
                 <div className="ml-auto flex flex-col items-end gap-2">
                   <p className={`flex items-center gap-2 whitespace-pre-line text-right text-[13px] font-medium ${
-                    isRecoveringProfile ? "text-black/55" : "text-red-600"
+                    isRecoveringProfile ? "opacity-75" : painted ? "text-red-200" : "text-red-600"
                   }`}>
                     {isRecoveringProfile && <span className="h-2 w-2 animate-pulse rounded-full bg-black/45" />}
                     {error}
@@ -588,7 +603,7 @@ export function FiftyQLandingClient({
                       type="button"
                       onClick={() => void retryProfileSetupManually()}
                       disabled={isSubmitting}
-                      className="text-[13px] font-semibold text-black underline underline-offset-4 disabled:text-black/30"
+                      className="text-[13px] font-semibold underline underline-offset-4 disabled:opacity-40"
                     >
                       다시 시도
                     </button>
@@ -601,7 +616,7 @@ export function FiftyQLandingClient({
               type="submit"
               disabled={!canContinue || isSubmitting || isRecoveringProfile}
               aria-label={submitLabel}
-              className={`ml-auto mt-10 flex h-12 ${signupAuth ? "w-full rounded-full bg-[#252320] disabled:opacity-35" : "w-12"} items-center justify-center transition-all duration-300 ${
+              className={`ml-auto mt-10 flex h-12 ${painted ? "w-full rounded-full border border-white/45 bg-black/25 disabled:opacity-40" : signupAuth ? "w-full rounded-full bg-[#252320] disabled:opacity-35" : "w-12"} items-center justify-center transition-all duration-300 ${
                 canContinue && !isSubmitting && !isRecoveringProfile
                   ? "text-black active:translate-x-0.5"
                   : "cursor-not-allowed text-black/20"
@@ -619,7 +634,7 @@ export function FiftyQLandingClient({
                 <p className="whitespace-pre-line break-keep text-[16px] font-medium leading-[1.9] tracking-[-0.035em] text-[#171714]">
                   {typedGuide}
                   {!isGuideTypingComplete && (
-                    <span className="ml-1 inline-block h-[0.9em] w-px animate-pulse bg-black/55 align-[-0.05em]" />
+                    <span className="ml-1 inline-block h-[0.9em] w-px animate-pulse bg-current align-[-0.05em] opacity-55" />
                   )}
                 </p>
               </div>
@@ -646,6 +661,6 @@ export function FiftyQLandingClient({
           )}
         </div>
       </section>
-    </main>
+    </div>
   );
 }
