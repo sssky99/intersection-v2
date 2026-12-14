@@ -40,8 +40,9 @@ type MeetingsPageProps = {
 
 function initialTabFromSearchParam(value: string | string[] | undefined): AppTab {
   const tab = Array.isArray(value) ? value[0] : value;
+  if (tab === "friends") return "reviews";
   return tab === "browse" ||
-    tab === "friends" ||
+    tab === "reviews" ||
     tab === "chat" ||
     tab === "profile"
     ? tab
@@ -242,6 +243,11 @@ export default async function MeetingsPage({ searchParams }: MeetingsPageProps) 
     <MobileFrame>
       <MembershipInvitationClaim key={user.id} pending={Boolean(cookieStore.get(membershipInvitationCookie)?.value) && !cookieStore.has("inter_admin_user_view") && profile.profile_completed === true} />
       <AppHome
+        reviews={
+          process.env.NODE_ENV === "development"
+            ? (await import("@/features/app/reviews.preview")).previewReviews
+            : []
+        }
         userId={user.id}
         profile={profile}
         initialTab={

@@ -16,7 +16,7 @@ type UserViewPageProps = {
 
 function selectedTab(value: string | string[] | undefined): AppTab {
   const tab = Array.isArray(value) ? value[0] : value;
-  return tab === "browse" || tab === "chat" || tab === "profile"
+  return tab === "browse" || tab === "reviews" || tab === "chat" || tab === "profile"
     ? tab
     : "recommend";
 }

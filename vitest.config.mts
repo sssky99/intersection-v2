@@ -2,6 +2,8 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // Next.js preserves JSX for its own compiler. Transform it for component tests.
+  oxc: { jsx: { runtime: "automatic" } },
   resolve: {
     alias: [
       {

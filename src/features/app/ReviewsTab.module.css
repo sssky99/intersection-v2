@@ -1,0 +1,39 @@
+.reviews {
+  padding: calc(18px + env(safe-area-inset-top)) 18px calc(106px + env(safe-area-inset-bottom));
+  background: #f7f4ed;
+  color: #24211d;
+  font-family: Pretendard, sans-serif;
+  word-break: keep-all;
+  min-height: 100%;
+}
+.reviews h1 {
+  font: 400 27px/44px "KMU80 Sungkok Serif", serif;
+  letter-spacing: -.045em;
+  margin: 0 0 18px 5px;
+}
+.reviews ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.reviews li {
+  border-radius: 21px;
+  background: #fffefa;
+  padding: 23px 23px 21px;
+  box-shadow: 0 1px 3px #50321106;
+}
+.reviews li p {
+  font-size: 17px;
+  line-height: 1.58;
+  color: #211f1e;
+  letter-spacing: -.023em;
+  margin: 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.byline { display: flex; align-items: baseline; gap: 7px; margin-top: 13px; font-size: 13px; line-height: 19px; color: #665f59; letter-spacing: .01em; }
+.byline span[aria-hidden] { color: #9e958b; }
+.byline strong { font-weight: 400; letter-spacing: -.015em; color: inherit; }
+.reviews [data-returning=true] strong { font-weight: 600; }
+.empty { margin: 0; padding: 48px 0; color: #665f59; text-align: center; }
+@media (max-width: 359px) {
+ .reviews { padding-inline: 13px; }
+ .reviews h1 { font-size: 23px; }
+ .reviews li { padding-inline: 19px; }
+}

@@ -3,7 +3,7 @@
 import { startVisiblePolling } from "@/lib/visiblePolling";
 
 import { SafeImage } from "@/components/SafeImage";
-import { FriendsTab } from "./FriendsTab";
+import { ReviewsTab, type MeetingReview } from "./ReviewsTab";
 import {
   preferenceQuestionsForVersion,
   usesPreferenceProfile,
@@ -69,7 +69,7 @@ import {
   Sparkles,
   Ticket as TicketIcon,
   UserRound,
-  UsersRound,
+  BookOpen,
   WandSparkles,
   X,
 } from "lucide-react";
@@ -101,7 +101,7 @@ const LazyProfileTab = dynamic(
   },
 );
 
-export type AppTab = "browse" | "recommend" | "friends" | "chat" | "profile";
+export type AppTab = "browse" | "recommend" | "reviews" | "chat" | "profile";
 
 export type OperatorAccountSwitcher =
   | {
@@ -123,14 +123,14 @@ type AnswerRow = {
 
 type AnswerMap = Record<number, QuestionAnswer>;
 const tabItems: Array<{ id: AppTab; label: string; Icon: LucideIcon }> = [
-  { id: "friends", label: "친구", Icon: UsersRound },
+  { id: "reviews", label: "후기", Icon: BookOpen },
   { id: "recommend", label: "신청", Icon: Sparkles },
   { id: "browse", label: "티켓", Icon: TicketIcon },
   { id: "chat", label: "채팅", Icon: MessageCircle },
 ];
 
 const appTabPositions: Record<AppTab, number> = {
-  friends: 0,
+  reviews: 0,
   recommend: 1,
   browse: 2,
   chat: 3,
@@ -248,6 +248,7 @@ export function AppHome({
   userId,
   profile,
   initialTab = "recommend",
+  reviews = [],
   initialFeedbackParticipationId = null,
   initialProfileAccountOpen = false,
   initialLegacyResultPreview = false,
@@ -262,6 +263,7 @@ export function AppHome({
   userId: string;
   profile: ProfileRow;
   initialTab?: AppTab;
+  reviews?: readonly MeetingReview[];
   initialFeedbackParticipationId?: string | null;
   initialProfileAccountOpen?: boolean;
   initialLegacyResultPreview?: boolean;
@@ -1408,11 +1410,11 @@ export function AppHome({
           />
         </div>
         <div
-          data-testid="app-tab-panel-friends"
-          hidden={activeTab !== "friends"}
+          data-testid="app-tab-panel-reviews"
+          hidden={activeTab !== "reviews"}
           className="absolute inset-0 overflow-y-auto scrollbar-none"
         >
-          <FriendsTab />
+          <ReviewsTab reviews={reviews} />
         </div>
         <div
           data-testid="app-tab-panel-chat"
