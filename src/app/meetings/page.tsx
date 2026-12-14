@@ -243,11 +243,6 @@ export default async function MeetingsPage({ searchParams }: MeetingsPageProps) 
     <MobileFrame>
       <MembershipInvitationClaim key={user.id} pending={Boolean(cookieStore.get(membershipInvitationCookie)?.value) && !cookieStore.has("inter_admin_user_view") && profile.profile_completed === true} />
       <AppHome
-        reviews={
-          process.env.NODE_ENV === "development"
-            ? (await import("@/features/app/reviews.preview")).previewReviews
-            : undefined
-        }
         userId={user.id}
         profile={profile}
         initialTab={
