@@ -40,8 +40,8 @@ type MeetingsPageProps = {
 
 function initialTabFromSearchParam(value: string | string[] | undefined): AppTab {
   const tab = Array.isArray(value) ? value[0] : value;
-  if (tab === "friends") return "reviews";
   return tab === "browse" ||
+    tab === "friends" ||
     tab === "reviews" ||
     tab === "chat" ||
     tab === "profile"
@@ -246,7 +246,7 @@ export default async function MeetingsPage({ searchParams }: MeetingsPageProps) 
         reviews={
           process.env.NODE_ENV === "development"
             ? (await import("@/features/app/reviews.preview")).previewReviews
-            : []
+            : undefined
         }
         userId={user.id}
         profile={profile}

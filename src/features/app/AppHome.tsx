@@ -4,6 +4,8 @@ import { startVisiblePolling } from "@/lib/visiblePolling";
 
 import { SafeImage } from "@/components/SafeImage";
 import { ReviewsTab, type MeetingReview } from "./ReviewsTab";
+import { FriendsTab } from "./FriendsTab";
+import { publishedReviews, firstMeetingTab } from "./publishedReviews";
 import {
   preferenceQuestionsForVersion,
   usesPreferenceProfile,
@@ -70,6 +72,7 @@ import {
   Ticket as TicketIcon,
   UserRound,
   BookOpen,
+  UsersRound,
   WandSparkles,
   X,
 } from "lucide-react";
@@ -101,7 +104,7 @@ const LazyProfileTab = dynamic(
   },
 );
 
-export type AppTab = "browse" | "recommend" | "reviews" | "chat" | "profile";
+export type AppTab = "browse" | "recommend" | "friends" | "reviews" | "chat" | "profile";
 
 export type OperatorAccountSwitcher =
   | {
@@ -122,14 +125,14 @@ type AnswerRow = {
 };
 
 type AnswerMap = Record<number, QuestionAnswer>;
-const tabItems: Array<{ id: AppTab; label: string; Icon: LucideIcon }> = [
-  { id: "reviews", label: "후기", Icon: BookOpen },
+const commonTabs: Array<{ id: AppTab; label: string; Icon: LucideIcon }> = [
   { id: "recommend", label: "신청", Icon: Sparkles },
   { id: "browse", label: "티켓", Icon: TicketIcon },
   { id: "chat", label: "채팅", Icon: MessageCircle },
 ];
 
 const appTabPositions: Record<AppTab, number> = {
+  friends: 0,
   reviews: 0,
   recommend: 1,
   browse: 2,
@@ -248,7 +251,7 @@ export function AppHome({
   userId,
   profile,
   initialTab = "recommend",
-  reviews = [],
+  reviews = publishedReviews,
   initialFeedbackParticipationId = null,
   initialProfileAccountOpen = false,
   initialLegacyResultPreview = false,
@@ -277,7 +280,19 @@ export function AppHome({
 }) {
   const readOnly = Boolean(readOnlyView);
   const preferenceQuestions = preferenceQuestionsForVersion(profile.profile_experience_version);
-  const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
+  const firstTab = firstMeetingTab(reviews);
+  const tabItems: typeof commonTabs = [
+    {
+      id: firstTab,
+      label: firstTab === "reviews" ? "후기" : "친구",
+      Icon: firstTab === "reviews" ? BookOpen : UsersRound,
+    },
+    ...commonTabs,
+  ];
+  const [requestedTab, setActiveTab] = useState<AppTab>(initialTab);
+  const activeTab = requestedTab === "reviews" || requestedTab === "friends"
+    ? firstTab
+    : requestedTab;
   const [waitlistedTickets, setWaitlistedTickets] = useState<UserTicket[]>([]);
   const [waitlistedTicketCount, setWaitlistedTicketCount] = useState<
     number | null
@@ -1410,11 +1425,11 @@ export function AppHome({
           />
         </div>
         <div
-          data-testid="app-tab-panel-reviews"
-          hidden={activeTab !== "reviews"}
+          data-testid={`app-tab-panel-${firstTab}`}
+          hidden={activeTab !== firstTab}
           className="absolute inset-0 overflow-y-auto scrollbar-none"
         >
-          <ReviewsTab reviews={reviews} />
+          {firstTab === "reviews" ? <ReviewsTab reviews={reviews} /> : <FriendsTab />}
         </div>
         <div
           data-testid="app-tab-panel-chat"
