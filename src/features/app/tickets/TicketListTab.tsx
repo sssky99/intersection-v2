@@ -14,7 +14,7 @@ import type {
   UserTicket,
 } from "@/types/ticket";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, Ticket as TicketIcon } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AssignedApplicationTicketDetailView,
@@ -817,36 +817,26 @@ export function TicketListTab({
             aria-busy={loadingMore}
             exit={{ opacity: 0, y: -8 }}
             transition={ticketFadeTransition}
-            className="flex h-full min-h-full flex-col overflow-hidden bg-transparent pb-2 pt-[calc(16px+env(safe-area-inset-top))] text-[#24211d]"
+            className={`flex h-full min-h-full flex-col overflow-hidden pb-2 pt-[calc(16px+env(safe-area-inset-top))] text-[#24211d] ${!initialLoading && itemCount === 0 ? "bg-[#f2eee6]" : "bg-transparent"}`}
           >
             {initialLoading ? (
               <div className="flex min-h-0 flex-1 items-center justify-center px-5 pb-24 pt-4">
                 <MatchingLoader message="티켓을 준비중이에요." />
               </div>
             ) : itemCount === 0 ? (
-              <div className="flex min-h-0 flex-1 items-center justify-center px-5 pb-3 pt-4">
-                <div className="relative flex aspect-[1/1.618] w-full max-w-[340px] flex-col justify-center bg-[#f8f4eb] px-7 py-10 text-center shadow-[0_24px_60px_rgba(39,34,24,0.09)] before:pointer-events-none before:absolute before:inset-0 before:border before:border-black/[0.11] after:pointer-events-none after:absolute after:inset-2 after:border after:border-black/[0.055]">
-                  <div className="relative">
-                    <TicketIcon
-                      size={22}
-                      strokeWidth={1.35}
-                      className="mx-auto text-black/38"
-                      aria-hidden
-                    />
-                    <h2 className="mt-6 text-[22px] font-bold leading-[1.34] tracking-[-0.045em] text-black">
-                      신청 탭에서 나에게 온
-                      <br />
-                      초대장을 확인해보세요.
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={onGoRecommend}
-                      className="mt-8 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-black/[0.88] px-5 text-[13px] font-bold text-white transition hover:bg-black active:scale-[0.99]"
-                    >
-                      이번 주 초대 보러 가기
-                      <ChevronRight size={16} aria-hidden />
-                    </button>
-                  </div>
+              <div className="flex min-h-0 flex-1 items-center justify-center px-8 pb-12 pt-4">
+                <div className="w-full max-w-[320px]">
+                  <h2 className="font-ticket-display break-keep text-[clamp(24px,6.5vw,28px)] leading-[1.45] tracking-[-0.04em]">
+                    아직 담긴 티켓이 없어요.
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={onGoRecommend}
+                    className="group mt-6 flex min-h-12 w-full items-center justify-between gap-4 border-b border-current py-3 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-offset-4"
+                  >
+                    이번 주 초대 보러 가기
+                    <ArrowRight size={18} strokeWidth={1.5} aria-hidden className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+                  </button>
                 </div>
               </div>
             ) : (
