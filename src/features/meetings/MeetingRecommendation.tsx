@@ -1,7 +1,5 @@
 "use client";
 import { useTicketPhoto } from "@/features/meetings/TicketPhotoExperiment";
-import { normalizeFriendInvitationId } from "@/lib/friendInvitationLink";
-import { ApplicationPathChoice, FriendApplicationFlow } from "./FriendApplicationFlow";
 import { BlindDateInvitationFlow, BlindDateOfferList, blindDateCandidateDateLabel, blindDateDateLabel, shouldPlayBlindDateUnlock } from "@/features/blindDates/BlindDateInvitationFlow";
 import { PersonalTicketHeader } from "./PersonalTicketHeader";
 import { TicketDetailRevealHeader } from "@/features/meetings/TicketDetailRevealHeader";
@@ -355,6 +353,7 @@ type MeetingRecommendationProps = {
   ticketAcceptRequestTicketId?: string | null;
   onTicketAcceptRequestHandled?: () => void;
   onDateApplicationsChange?: (applications: MeetingDateApplication[]) => void;
+  calendarVersion?: number;
   onOpenTicketTab?: (ticketId?: string) => void;
 };
 
@@ -419,7 +418,6 @@ export function MatchingLoader({
 }
 
 type DateApplicationScreen =
-  | "intro"
   | "dates"
   | "unlock"
   | "ticket"
@@ -439,7 +437,6 @@ function applicationFunnelStep(
   screen: DateApplicationScreen,
   membershipSheetOpen: boolean,
 ): ApplicationFunnelStep | null {
-  if (screen === "intro") return "loading";
   if (screen === "dates") return "recommendation_list";
   if (screen === "unlock") return "ticket_unlock";
   if (screen === "ticket") {
@@ -693,24 +690,15 @@ function MeetingDateApplicationFlow({
   onTicketAcceptRequestHandled,
   onDateApplicationsChange,
   onOpenTicketTab,
+  calendarVersion = 0,
 }: MeetingRecommendationProps) {
   const searchParams = useSearchParams();
-  const receivedInvitationId = normalizeFriendInvitationId(searchParams.get("friendInvite"));
-  const [receivedInvitation, setReceivedInvitation] = useState<{ id: string; eventId: string; photoUrl: string | null } | null>(null);
-  const [receivedInvitationError, setReceivedInvitationError] = useState<string | null>(null);
-  const handledReceivedInvitation = useRef<string | null>(null);
   const shouldReduceMotion = Boolean(useReducedMotion());
-  const [screen, setScreen] = useState<DateApplicationScreen>("intro");
-  const [friendPhotoUrl, setFriendPhotoUrl] = useState<string | null>(null);
-  const [friendPhone, setFriendPhone] = useState<string | null>(null);
-  const [applicationPath, setApplicationPath] = useState<"solo" | "friend" | null>(null);
-  const [introDotCount, setIntroDotCount] = useState(1);
-  const [introMinDurationElapsed, setIntroMinDurationElapsed] = useState(false);
+  const [screen, setScreen] = useState<DateApplicationScreen>("dates");
+  const lastCalendarVersion = useRef(calendarVersion);
   const [suppressProgramMorph, setSuppressProgramMorph] = useState(false);
   const [applications, setApplications] = useState<MeetingDateApplication[]>([]);
   const [availableTickets, setAvailableTickets] = useState<GatheringTicket[]>([]);
-  const friendTickets = availableTickets.filter((ticket) => !ticket.previewInvitationRequired);
-  const displayedTickets = applicationPath === "friend" ? friendTickets : availableTickets;
   const handledInboxAccept = useRef<number | null>(null);
   const [availableTicketsLoading, setAvailableTicketsLoading] = useState(true);
   const [feeConfirmationTicket, setFeeConfirmationTicket] = useState<GatheringTicket | null>(null);
@@ -719,48 +707,6 @@ function MeetingDateApplicationFlow({
   );
   const detailPhoto = useTicketPhoto(selectedTicket, "detail");
   const [membershipSheetOpen, setMembershipSheetOpen] = useState(false);
-  const [friendInvitationRefresh, setFriendInvitationRefresh] = useState(0);
-  const [hasSentFriendInvitation, setHasSentFriendInvitation] = useState(false);
-  useEffect(() => {
-    setFriendPhotoUrl(null);
-    setHasSentFriendInvitation(false);
-    if (!active || screen !== "ticket" || !selectedTicket?.id || selectedTicket.previewInvitationRequired) return;
-    if (receivedInvitation?.eventId === selectedTicket.id) {
-      setHasSentFriendInvitation(true);
-      setFriendPhotoUrl(receivedInvitation.photoUrl);
-      return;
-    }
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let attempts = 0;
-    const load = async () => {
-      try {
-        const response = await fetch("/api/friend-invitations?eventId=" + encodeURIComponent(selectedTicket.id), { signal: controller.signal, cache: "no-store" });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (controller.signal.aborted) return;
-        setHasSentFriendInvitation(!["not_sent", "inactive"].includes(data.status));
-        setFriendPhotoUrl(data.status === "sent" && typeof data.photoUrl === "string" ? data.photoUrl : null);
-        if (data.status === "submitted" && ++attempts < 12) timer = setTimeout(load, 5000);
-      } catch { /* Keep photos hidden until confirmed by the server. */ }
-    };
-    void load();
-    return () => { controller.abort(); if (timer) clearTimeout(timer); };
-  }, [active, screen, selectedTicket?.id, userId, friendInvitationRefresh, receivedInvitation]);
-
-  const sendFriendInvitation = async (savedApplications: MeetingDateApplication[], eventId?: string) => {
-    if (applicationPath !== "friend" || !friendPhone) return;
-    const application = savedApplications.find((item) => item.eventId === eventId);
-    if (!application) throw new Error("신청 기록을 확인하지 못해 친구 초대를 보내지 않았어요.");
-    const response = await fetch("/api/friend-invitations", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ applicationId: application.id, phone: friendPhone, consent: true }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "친구 초대 문자를 보내지 못했어요.");
-    setFriendInvitationRefresh((value) => value + 1);
-  };
-
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [submittedDates, setSubmittedDates] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -776,34 +722,19 @@ function MeetingDateApplicationFlow({
     ticketInstanceId: string | null;
     meetingDate: string | null;
   } | null>(null);
-  const funnelStep = applicationFunnelStep(screen, membershipSheetOpen);
+  const funnelStep = screen === "dates" && availableTicketsLoading
+    ? "loading"
+    : applicationFunnelStep(screen, membershipSheetOpen);
   useEffect(() => {
-    if (!active || !profileCompleted || availableTicketsLoading || !receivedInvitationId || handledReceivedInvitation.current === receivedInvitationId) return;
-    const controller = new AbortController();
-    const loadInvitation = async () => {
-      try {
-        const response = await fetch("/api/friend-invitations/received?id=" + encodeURIComponent(receivedInvitationId), { signal: controller.signal, cache: "no-store" });
-        const data = await response.json();
-        if (controller.signal.aborted) return;
-        if (!response.ok) throw new Error(data.error || "초대를 확인하지 못했어요.");
-        const ticket = availableTickets.find((candidate) => candidate.id === data.eventId);
-        if (!ticket) throw new Error("신청 가능한 모임을 찾지 못했어요. 초대가 마감되었을 수 있어요.");
-        handledReceivedInvitation.current = receivedInvitationId;
-        setReceivedInvitation({ id: receivedInvitationId, eventId: data.eventId, photoUrl: data.photoUrl });
-        setApplicationPath("solo");
-        setSelectedTicket(ticket);
-        setMembershipSheetOpen(false);
-        setReceivedInvitationError(null);
-        setError(null);
-        setScreen("ticket");
-      } catch (error) {
-        if (!controller.signal.aborted) setReceivedInvitationError(error instanceof Error ? error.message : "초대를 확인하지 못했어요.");
-      }
-    };
-    void loadInvitation();
-    return () => controller.abort();
-  }, [active, profileCompleted, availableTicketsLoading, availableTickets, receivedInvitationId]);
-
+    if (calendarVersion === lastCalendarVersion.current) return;
+    lastCalendarVersion.current = calendarVersion;
+    setSelectedTicket(null);
+    setSelectedDates([]);
+    setSubmittedDates([]);
+    setMembershipSheetOpen(false);
+    setError(null);
+    setScreen("dates");
+  }, [calendarVersion]);
 
   const exitApplicationFunnel = useCallback((exitReason: string) => {
     const entry = funnelEntryRef.current;
@@ -908,35 +839,6 @@ function MeetingDateApplicationFlow({
   ]);
 
   useEffect(() => {
-    if (screen !== "intro") return;
-
-    setIntroDotCount(1);
-    setIntroMinDurationElapsed(false);
-    const dotsTimer = window.setInterval(() => {
-      setIntroDotCount((current) => (current >= 3 ? 1 : current + 1));
-    }, 420);
-    const openListTimer = window.setTimeout(
-      () => setIntroMinDurationElapsed(true),
-      1500,
-    );
-
-    return () => {
-      window.clearInterval(dotsTimer);
-      window.clearTimeout(openListTimer);
-    };
-  }, [screen, shouldReduceMotion]);
-
-  useEffect(() => {
-    if (
-      screen === "intro" &&
-      introMinDurationElapsed &&
-      !availableTicketsLoading
-    ) {
-      setScreen("dates");
-    }
-  }, [availableTicketsLoading, introMinDurationElapsed, screen]);
-
-  useEffect(() => {
     if (screen !== "dates" || !suppressProgramMorph) return;
     const resetTimer = window.setTimeout(() => setSuppressProgramMorph(false), 320);
     return () => window.clearTimeout(resetTimer);
@@ -999,6 +901,7 @@ function MeetingDateApplicationFlow({
       ? applications.find((application) => !application.eventId && !application.assignedTicketInstanceId && application.meetingDate === ticket.date)
       : undefined) ?? null;
   const resumeDate = searchParams.get("resumeDate");
+  const resumedDate = useRef<string | null>(null);
   const requestedMeetingEventId = searchParams.get("event")?.trim() || null;
   const activeBlindDateOffers = blindDateOffers.filter(
     (offer) =>
@@ -1134,6 +1037,7 @@ function MeetingDateApplicationFlow({
       try {
         const fetchedTickets = await fetchAvailableTickets();
         if (!alive) return;
+        setError(null);
         const guestDeclinedIds = guestMode
           ? loadGuestDeclinedTicketIds()
           : new Set<string>();
@@ -1168,6 +1072,7 @@ function MeetingDateApplicationFlow({
       !active ||
       !profileCompleted ||
       !resumeDate ||
+      resumedDate.current === resumeDate ||
       isMeetingDateClosed(resumeDate) ||
       !meetingDateApplicationDates(today).includes(resumeDate)
     ) {
@@ -1179,6 +1084,7 @@ function MeetingDateApplicationFlow({
     );
     if (!resumeTicket) return;
 
+    resumedDate.current = resumeDate;
     setSelectedDates([resumeDate]);
     setSelectedTicket(resumeTicket);
     setError(null);
@@ -1224,7 +1130,6 @@ function MeetingDateApplicationFlow({
       !active ||
       !profileCompleted ||
       availableTicketsLoading ||
-      receivedInvitationId ||
       !requestedMeetingEventId ||
       handledMeetingEventDeepLinkRef.current === requestedMeetingEventId
     ) {
@@ -1241,7 +1146,6 @@ function MeetingDateApplicationFlow({
     }
 
     handledMeetingEventDeepLinkRef.current = requestedMeetingEventId;
-    if (ticket.previewInvitationRequired) setApplicationPath("solo");
     void recordTicketInteraction(ticket, "open", { keepalive: true });
     setMembershipSheetOpen(false);
     setSelectedTicket(ticket);
@@ -1293,7 +1197,6 @@ function MeetingDateApplicationFlow({
     if (!ticket) return;
 
     handledInboxAccept.current = ticketAcceptRequestId;
-    if (ticket.previewInvitationRequired) setApplicationPath("solo");
     setSelectedTicket(ticket);
     setError(null);
     setScreen("ticket");
@@ -1386,10 +1289,6 @@ function MeetingDateApplicationFlow({
   const submitDateApplications = async (
     ticket: GatheringTicket | null = null,
   ) => {
-    if (applicationPath === "friend" && userId.startsWith("local-")) {
-      setError("디자인 미리보기에서는 문자를 보내지 않아요. 로그인한 계정으로 신청해 주세요.");
-      return;
-    }
     const targetDates = ticket ? [ticket.date] : [...selectedDates];
     if (targetDates.length !== 1 || saving) return;
 
@@ -1404,7 +1303,7 @@ function MeetingDateApplicationFlow({
     });
 
     try {
-      if (!isLocalTestHost() || applicationPath === "friend") {
+      if (!isLocalTestHost()) {
         const applicationResponse = await fetch(
           "/api/meeting-date-applications",
           {
@@ -1432,7 +1331,6 @@ function MeetingDateApplicationFlow({
           return mergeDateApplications(current, applicationData.applications!);
         });
 
-        if (!ticket?.previewInvitationRequired) await sendFriendInvitation(applicationData.applications, ticket?.id);
 
         if (applicationData.membershipCovered) {
           if (ticket) {
@@ -1539,10 +1437,6 @@ function MeetingDateApplicationFlow({
   };
 
   const submitSingleUseApplication = async (ticket: GatheringTicket) => {
-    if (applicationPath === "friend" && userId.startsWith("local-")) {
-      setError("디자인 미리보기에서는 문자를 보내지 않아요. 로그인한 계정으로 신청해 주세요.");
-      return;
-    }
     if (saving) return;
 
     setSaving(true);
@@ -1558,7 +1452,7 @@ function MeetingDateApplicationFlow({
     try {
       let checkoutUrl = oneTimeTicketStoreUrl;
 
-      if (!isLocalTestHost() || applicationPath === "friend") {
+      if (!isLocalTestHost()) {
         const response = await fetch("/api/meeting-date-applications", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1581,7 +1475,6 @@ function MeetingDateApplicationFlow({
           onDateApplicationsChange?.(next);
           return next;
         });
-        if (!ticket.previewInvitationRequired) await sendFriendInvitation(data.applications, ticket.id);
         checkoutUrl = data.checkoutUrl ?? oneTimeTicketStoreUrl;
       } else {
         const now = new Date().toISOString();
@@ -1640,14 +1533,6 @@ function MeetingDateApplicationFlow({
       setSaving(false);
     }
   };
-
-  if (receivedInvitationError) {
-    return <section className="flex min-h-full flex-col justify-center px-6 text-center"><p role="alert" className="text-sm leading-6">{receivedInvitationError}</p><a href="/meetings?tab=recommend" className="mt-6 text-sm underline">다른 모임 보기</a></section>;
-  }
-
-  if (receivedInvitationId && !receivedInvitation) {
-    return <section className="flex min-h-full items-center justify-center px-6"><p role="status" className="text-sm text-black/50">친구의 초대장을 열고 있어요.</p></section>;
-  }
 
   if (screen === "unlock" && selectedTicket) {
     return (
@@ -1771,11 +1656,9 @@ function MeetingDateApplicationFlow({
           <TicketDetailContent
             ticket={selectedTicket}
             participantPhotoUrl={profilePhotoUrl}
-            withFriend={!selectedTicket.previewInvitationRequired && (applicationPath === "friend" || hasSentFriendInvitation)}
-            friendPhotoUrl={friendPhotoUrl}
             matchMemberCount={selectedTicket.previewInvitationRequired && selectedTicket.maxParticipantCount
               ? selectedTicket.maxParticipantCount - 1
-              : !selectedTicket.tableSize && (applicationPath === "friend" || hasSentFriendInvitation) ? 4 : undefined}
+              : undefined}
             previewMatchPhotoUrls={previewMatchPhotoUrls}
             previewOtherMemberPhotoUrls={previewOtherMemberPhotoUrls}
             sections={[
@@ -1919,30 +1802,7 @@ function MeetingDateApplicationFlow({
       )}
     >
       <AnimatePresence mode="wait" initial={false}>
-        {screen === "intro" ? (
-          <motion.div
-            key="meeting-intro"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: shouldReduceMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-1 items-center justify-center pb-24"
-          >
-            <MatchingLoader
-              message="나와 잘 어울리는 사람들을 찾는 중"
-              dotCount={introDotCount}
-            />
-          </motion.div>
-        ) : screen === "dates" && (applicationPath === null || (applicationPath === "friend" && !friendPhone)) ? (
-          <motion.div key="application-path" className="flex flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            {applicationPath === "friend" ? <FriendApplicationFlow
-              previewTicket={friendTickets[0]}
-              participantPhotoUrl={profilePhotoUrl}
-              onContinue={(phone) => { setFriendPhotoUrl(null); setFriendPhone(phone); }}
-              onBack={() => setApplicationPath(null)}
-            /> : <ApplicationPathChoice onSolo={() => setApplicationPath("solo")} onFriend={() => setApplicationPath("friend")} />}
-          </motion.div>
-        ) : screen === "submitted" ? (
+        {screen === "submitted" ? (
           <motion.div
             key="date-submitted"
             initial={{ opacity: 0, y: 10 }}
@@ -2003,7 +1863,7 @@ function MeetingDateApplicationFlow({
           <motion.div
             key="date-options"
             className="flex flex-1 flex-col"
-            initial={{ opacity: 0, y: 8 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
           >
@@ -2020,7 +1880,7 @@ function MeetingDateApplicationFlow({
               </div>
 
               <div className="overflow-hidden rounded-[21px] border border-black/[0.07] bg-[#faf8f2]">
-                {displayedTickets.map((ticket) => (
+                {availableTickets.map((ticket) => (
                   <DateApplicationOption
                     key={ticket.id}
                     ticket={ticket}
@@ -2047,7 +1907,7 @@ function MeetingDateApplicationFlow({
                     티켓을 불러오는 중...
                   </div>
                 )}
-                {!availableTicketsLoading && displayedTickets.length === 0 && (
+                {!availableTicketsLoading && availableTickets.length === 0 && (
                   <p className="px-5 py-10 text-center text-sm font-semibold leading-6 text-black/42">
                     지금 확인할 수 있는 티켓이 없어요.
                   </p>
@@ -2102,7 +1962,7 @@ function MeetingDateApplicationFlow({
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2.5 overflow-hidden">
-              {displayedTickets.map((ticket) => (
+              {availableTickets.map((ticket) => (
                 <DateApplicationOption
                   key={ticket.id}
                   ticket={ticket}
@@ -2228,14 +2088,7 @@ function MeetingDateApplicationFlow({
             )}
             </div>
 
-            <div className="flex flex-1 flex-col justify-center px-1">
-              {applicationPath !== null && <button type="button" onClick={() => setApplicationPath(null)} className="mb-5 flex min-h-11 items-center gap-2 self-start text-xs text-black/50"><ChevronLeft size={16} />참여 방식 다시 선택</button>}
-              {availableTicketsLoading ? (
-                <div className="flex min-h-[320px] items-center justify-center gap-2 text-sm font-bold text-black/42">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/15 border-t-black/55" />
-                  참여 가능한 모임을 확인하는 중...
-                </div>
-              ) : displayedTickets.length > 0 ? (
+            <div className="flex flex-1 flex-col justify-center px-1 py-14">
                 <motion.div
                   layoutId={suppressProgramMorph ? undefined : "program-selection-panel"}
                   className="w-full overflow-hidden rounded-[25px] border border-[#d0cbbc]/70 bg-[linear-gradient(145deg,#fbf9f4_0%,#f5f1e9_100%)] shadow-[0_14px_32px_rgba(66,57,44,0.08)]"
@@ -2248,8 +2101,11 @@ function MeetingDateApplicationFlow({
                     </div>
                   </header>
                   <ProgramCalendar
+                    key={calendarVersion}
+                    loading={availableTicketsLoading}
+                    error={error}
                     today={today}
-                    tickets={displayedTickets}
+                    tickets={availableTickets}
                     onOpen={openTicket}
                     disabled={saving}
                     renderTicket={ticket => (
@@ -2263,24 +2119,6 @@ function MeetingDateApplicationFlow({
                     )}
                   />
                 </motion.div>
-              ) : (
-                <div className="flex min-h-[320px] flex-col items-center justify-center text-center">
-                  <p className="font-ticket-latin text-[12px] font-bold italic uppercase tracking-[0.18em] text-black/35">
-                    UPCOMING PROGRAMS
-                  </p>
-                  <h1 className="mt-3 text-[24px] font-black tracking-[-0.04em] text-black">
-                    새로운 모임을 준비 중이에요.
-                  </h1>
-                  <p className="mt-3 text-sm font-semibold leading-6 text-black/42">
-                    공개되면 이곳에서 바로 보여드릴게요.
-                  </p>
-                  {error && (
-                    <p className="mt-5 rounded-2xl bg-red-50 px-4 py-3 text-xs font-semibold leading-5 text-red-600">
-                      {error}
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
 
           </motion.div>
@@ -2291,7 +2129,9 @@ function MeetingDateApplicationFlow({
   );
 }
 
-export function ProgramCalendar({ today, tickets, onOpen, disabled = false, renderTicket }: {
+export function ProgramCalendar({ today, tickets, onOpen, disabled = false, loading = false, error, renderTicket }: {
+  loading?: boolean;
+  error?: string | null;
   today: string;
   tickets: GatheringTicket[];
   onOpen: (ticket: GatheringTicket) => void;
@@ -2321,7 +2161,7 @@ export function ProgramCalendar({ today, tickets, onOpen, disabled = false, rend
     </section>
   );
   return (
-    <section aria-label="4주 모임 달력">
+    <section aria-label="4주 모임 달력" aria-busy={loading}>
       <div className="px-4 pb-4 pt-3">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-bold">{label(days[0])} – {label(days[27])}</h2>
@@ -2334,7 +2174,7 @@ export function ProgramCalendar({ today, tickets, onOpen, disabled = false, rend
           {meetingWeekdayLabels.map(day => <span key={day} className="pb-1 text-xs text-black/50">{day[0]}</span>)}
           {days.map(date => {
             const available = visibleDates.includes(date);
-            return <button key={date} type="button" disabled={disabled || !available} aria-label={programDateLabel(date)}
+            return <button key={date} type="button" disabled={loading || disabled || !available} aria-label={programDateLabel(date)}
               aria-current={date === today ? "date" : undefined}
               onClick={() => {
                 const matches = tickets.filter(ticket => ticket.date === date);
@@ -2347,7 +2187,11 @@ export function ProgramCalendar({ today, tickets, onOpen, disabled = false, rend
           })}
         </div>
       </div>
-      {visibleDates.length === 0 && <p className="px-5 pb-4 text-sm text-black/60">이 기간에 예정된 모임이 없어요.</p>}
+      {(loading || error || visibleDates.length === 0) && (
+        <p role="status" className="px-5 pb-4 text-sm text-black/60">
+          {loading ? "모임 일정을 불러오고 있어요." : error || (tickets.length ? "이 기간에 예정된 모임이 없어요." : "새로운 모임을 준비 중이에요.")}
+        </p>
+      )}
     </section>
   );
 }

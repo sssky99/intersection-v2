@@ -184,7 +184,7 @@ export function FiftyQLandingClient({
         if (data.user) {
           setIsAuthenticated(true);
           if (!data.user.phone) {
-            window.location.replace("/meetings?tab=browse");
+            window.location.replace("/meetings?tab=recommend");
             return;
           }
           const response = await phoneAuthFetch("/api/auth/phone/complete", {

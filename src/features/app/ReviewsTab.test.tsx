@@ -1,14 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ReviewsTab } from "./ReviewsTab";
-import { firstMeetingTab } from "./publishedReviews";
 
 describe("ReviewsTab", () => {
-  it("keeps friends until a review is available", () => {
-    expect(firstMeetingTab([])).toBe("friends");
-    expect(firstMeetingTab([{ id: "one", surname: "김", body: "본문", attendedAtReview: 1 }])).toBe("reviews");
-  });
-
   it("keeps the empty state free of sample content and guide controls", () => {
     const html = renderToStaticMarkup(<ReviewsTab reviews={[]} />);
     expect(html).toContain("아직 등록된 후기가 없어요.");

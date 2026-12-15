@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { unstable_cache } from "next/cache";
 import { redirect } from "next/navigation";
-import { normalizeFriendInvitationId, pendingFriendInvitationCookie, receivedFriendInvitationPath } from "@/lib/friendInvitationLink";
+import { BeforeQuestionsCalendar } from "@/features/meetings/BeforeQuestionsCalendar";
 import { MobileFrame } from "@/components/MobileFrame";
 import {
   AppHome,
@@ -33,7 +33,6 @@ type MeetingsPageProps = {
     account?: string | string[];
     feedback?: string | string[];
     event?: string | string[];
-    friendInvite?: string | string[];
     legacyPreview?: string | string[];
   }>;
 };
@@ -41,7 +40,6 @@ type MeetingsPageProps = {
 function initialTabFromSearchParam(value: string | string[] | undefined): AppTab {
   const tab = Array.isArray(value) ? value[0] : value;
   return tab === "browse" ||
-    tab === "friends" ||
     tab === "reviews" ||
     tab === "chat" ||
     tab === "profile"
@@ -159,21 +157,19 @@ function loadPreviewSelfReplacementPhotoUrl(profiles: PreviewPhotoProfile[]) {
 
 export default async function MeetingsPage({ searchParams }: MeetingsPageProps) {
   const params = await searchParams;
-  const pendingInvitation = normalizeFriendInvitationId((await cookies()).get(pendingFriendInvitationCookie)?.value);
-  const requestedFriendInvitation = normalizeFriendInvitationId(params?.friendInvite);
-  if (!requestedFriendInvitation && pendingInvitation && !params?.event) redirect(receivedFriendInvitationPath(pendingInvitation));
   const { supabase, user, profile } = await getAuthenticatedProfile();
   const requestedMeetingEventId = normalizeMeetingEventId(params?.event);
 
   if (!user || !profile) {
-    if (requestedFriendInvitation) redirect(`/?next=${encodeURIComponent(receivedFriendInvitationPath(requestedFriendInvitation))}`);
     if (requestedMeetingEventId) {
       const returnPath = meetingEventDeepLinkPath(requestedMeetingEventId);
       redirect(`/?next=${encodeURIComponent(returnPath)}`);
     }
     redirect("/");
   }
-  if (!profile.questions_completed) redirect("/onboarding/questions");
+  if (!profile.questions_completed || !profile.profile_completed) {
+    return <MobileFrame><BeforeQuestionsCalendar /></MobileFrame>;
+  }
   const requestedFeedbackParticipationId = normalizeFeedbackParticipationId(
     params?.feedback,
   );

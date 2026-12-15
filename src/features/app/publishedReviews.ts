@@ -28,7 +28,3 @@ export const publishedReviews: readonly MeetingReview[] = [
   {"id":"review-24","surname":"권","body":"저는 대화를 이끌어주시는 분이 한 분 계셨으면 더 좋았을 것 같아요","attendedAtReview":1},
   {"id":"review-25","surname":"김","body":"담에 또 올게요 ㅎㅎ","attendedAtReview":2},
 ];
-
-export function firstMeetingTab(reviews: readonly MeetingReview[]): "friends" | "reviews" {
-  return reviews.length > 0 ? "reviews" : "friends";
-}

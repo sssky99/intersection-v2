@@ -4,8 +4,7 @@ import { startVisiblePolling } from "@/lib/visiblePolling";
 
 import { SafeImage } from "@/components/SafeImage";
 import { ReviewsTab, type MeetingReview } from "./ReviewsTab";
-import { FriendsTab } from "./FriendsTab";
-import { publishedReviews, firstMeetingTab } from "./publishedReviews";
+import { publishedReviews } from "./publishedReviews";
 import {
   preferenceQuestionsForVersion,
   usesPreferenceProfile,
@@ -72,7 +71,6 @@ import {
   Ticket as TicketIcon,
   UserRound,
   BookOpen,
-  UsersRound,
   WandSparkles,
   X,
 } from "lucide-react";
@@ -104,7 +102,7 @@ const LazyProfileTab = dynamic(
   },
 );
 
-export type AppTab = "browse" | "recommend" | "friends" | "reviews" | "chat" | "profile";
+export type AppTab = "browse" | "recommend" | "reviews" | "chat" | "profile";
 
 export type OperatorAccountSwitcher =
   | {
@@ -132,7 +130,6 @@ const commonTabs: Array<{ id: AppTab; label: string; Icon: LucideIcon }> = [
 ];
 
 const appTabPositions: Record<AppTab, number> = {
-  friends: 0,
   reviews: 0,
   recommend: 1,
   browse: 2,
@@ -280,19 +277,12 @@ export function AppHome({
 }) {
   const readOnly = Boolean(readOnlyView);
   const preferenceQuestions = preferenceQuestionsForVersion(profile.profile_experience_version);
-  const firstTab = firstMeetingTab(reviews);
   const tabItems: typeof commonTabs = [
-    {
-      id: firstTab,
-      label: firstTab === "reviews" ? "후기" : "친구",
-      Icon: firstTab === "reviews" ? BookOpen : UsersRound,
-    },
+    { id: "reviews", label: "후기", Icon: BookOpen },
     ...commonTabs,
   ];
-  const [requestedTab, setActiveTab] = useState<AppTab>(initialTab);
-  const activeTab = requestedTab === "reviews" || requestedTab === "friends"
-    ? firstTab
-    : requestedTab;
+  const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
+  const [calendarVersion, setCalendarVersion] = useState(0);
   const [waitlistedTickets, setWaitlistedTickets] = useState<UserTicket[]>([]);
   const [waitlistedTicketCount, setWaitlistedTicketCount] = useState<
     number | null
@@ -808,6 +798,10 @@ export function AppHome({
   }, [activeTab, guestMode, loadUserTicketsProgressively]);
 
   const switchTab = (tab: AppTab) => {
+    if (tab === "recommend") {
+      setCalendarVersion(value => value + 1);
+      scrollAreaRef.current?.querySelector('[data-testid="app-tab-panel-recommend"]')?.scrollTo(0, 0);
+    }
     if (tab === activeTab) return;
 
     if (tab === "profile") {
@@ -1372,6 +1366,7 @@ export function AppHome({
           }}
         >
           <MeetingRecommendation
+            calendarVersion={calendarVersion}
             readOnly={readOnly}
             userId={userId}
             profileCompleted
@@ -1425,11 +1420,11 @@ export function AppHome({
           />
         </div>
         <div
-          data-testid={`app-tab-panel-${firstTab}`}
-          hidden={activeTab !== firstTab}
+          data-testid="app-tab-panel-reviews"
+          hidden={activeTab !== "reviews"}
           className="absolute inset-0 overflow-y-auto scrollbar-none"
         >
-          {firstTab === "reviews" ? <ReviewsTab reviews={reviews} /> : <FriendsTab />}
+          <ReviewsTab reviews={reviews} />
         </div>
         <div
           data-testid="app-tab-panel-chat"

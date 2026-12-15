@@ -46,9 +46,7 @@ export function GuestOnboardingImport({ userId }: { userId: string }) {
       await clearGuestOnboardingDraft();
       trackEvent("guest_onboarding_import_complete");
       trackEvent("profile_complete", { mode: "guest_import" });
-      router.replace(draft.returnMeetingDate
-        ? "/meetings?tab=recommend&resumeDate=" + encodeURIComponent(draft.returnMeetingDate)
-        : "/meetings?tab=recommend");
+      router.replace("/meetings?tab=recommend");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "잠시 후 다시 시도해 주세요.");
     } finally {

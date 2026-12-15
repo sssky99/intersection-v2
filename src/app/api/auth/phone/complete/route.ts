@@ -30,9 +30,9 @@ function displayPhone(value: string) {
   return value.replace(/^(010)(\d{4})(\d{4})$/, "$1-$2-$3");
 }
 
-function existingUserNextPath(profile: ProfileRow) {
-  const nextPath = nextOnboardingPath(profile);
-  return nextPath.startsWith("/meetings") ? "/meetings?tab=browse" : nextPath;
+function phoneLanding(profile: ProfileRow) {
+  // The guest import and explicitly requested links take precedence in the client.
+  return profile.profile_regeneration_started_at ? nextOnboardingPath(profile) : "/meetings?tab=recommend";
 }
 
 export async function POST(request: Request) {
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({
       loginType: existingProfile.profile_completed ? "existing" : "new",
-      nextPath: existingUserNextPath(existingProfile),
+      nextPath: phoneLanding(existingProfile),
     });
   }
 
@@ -130,7 +130,7 @@ export async function POST(request: Request) {
         });
         return NextResponse.json({
           loginType: "existing",
-          nextPath: existingUserNextPath(concurrentProfile),
+          nextPath: phoneLanding(concurrentProfile),
         });
       }
     }
@@ -149,6 +149,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     loginType: "new",
-    nextPath: nextOnboardingPath(createdProfile, { startQuestions: true }),
+    nextPath: phoneLanding(createdProfile),
   });
 }
