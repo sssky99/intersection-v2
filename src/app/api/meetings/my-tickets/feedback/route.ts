@@ -4,6 +4,7 @@ import { feedbackInstanceIdsForViewer } from "@/lib/feedbackScope";
 import { fetchTicketGroupContext } from "@/lib/ticketGroupContext";
 import { normalizeImpressions } from "@/lib/impressions";
 import { NextResponse } from "next/server";
+import { isDateCandidate } from "@/lib/dateSelection";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { GatheringTicket } from "@/types/ticket";
@@ -194,6 +195,7 @@ function normalizePlaceFeedback(value: unknown) {
   }
   const dinnerMemberUnsure = raw.dinner_member_unsure === true;
   const overallMemberUnsure = raw.overall_member_unsure === true;
+  const meetingNote = typeof raw.meeting_note === "string" ? raw.meeting_note.trim() || null : null;
   const disruptiveMemberNote =
     raw.disruptive_member_note === null || raw.disruptive_member_note === undefined
       ? null
@@ -202,7 +204,7 @@ function normalizePlaceFeedback(value: unknown) {
         : undefined;
 
   if (
-    !second ||
+    (!second && !(raw.feedback_version === "reunion_v1" && ratings.second === null)) ||
     !dinnerMemberIds ||
     !overallMemberIds ||
     overallMemberIds.length > 3 ||
@@ -212,6 +214,7 @@ function normalizePlaceFeedback(value: unknown) {
       (memberId) =>
         dinnerMemberIds.includes(memberId) || overallMemberIds.includes(memberId),
     ) ||
+    (meetingNote?.length ?? 0) > 500 ||
     disruptiveMemberNote === undefined ||
     recommendationRating === undefined ||
     (disruptiveMemberNote?.length ?? 0) > 500
@@ -220,6 +223,7 @@ function normalizePlaceFeedback(value: unknown) {
   }
 
   return {
+    feedback_version: raw.feedback_version === "reunion_v1" ? "reunion_v1" : undefined,
     place_ratings: { first, second },
     recommendation_rating: recommendationRating,
     dinner_member_ids: dinnerMemberIds,
@@ -227,6 +231,7 @@ function normalizePlaceFeedback(value: unknown) {
     dinner_member_unsure: dinnerMemberUnsure,
     overall_member_unsure: overallMemberUnsure,
     negative_member_feedback: negativeMemberFeedback,
+    meeting_note: meetingNote,
     disruptive_member_note: disruptiveMemberNote,
   };
 }
@@ -383,6 +388,26 @@ export async function POST(request: Request) {
           { error: "Feedback target is not part of this meeting." },
           { status: 400 },
         );
+      }
+    }
+
+    if (placeFeedback.feedback_version === "reunion_v1") {
+      const ids = placeFeedback.overall_member_ids;
+      if (ids.length !== selectedMemberIds.length ||
+          ids.some(id => !selectedMemberIds.includes(id)) ||
+          placeFeedback.dinner_member_ids.length ||
+          Object.keys(memberFeedback).some(id => !ids.includes(id))) {
+        return NextResponse.json({error:"Invalid selection."},{status:400});
+      }
+      if (ids.length) {
+        const {data: profiles,error} = await supabase.from("profiles")
+          .select("user_id,gender").in("user_id",[user.id,...ids])
+          .returns<{user_id:string;gender:string|null}[]>();
+        if (error) throw error;
+        const genders = new Map(profiles?.map(p => [p.user_id,p.gender]));
+        if (ids.some(id => !isDateCandidate(genders.get(user.id),genders.get(id)))) {
+          return NextResponse.json({error:"Invalid selection."},{status:400});
+        }
       }
     }
 

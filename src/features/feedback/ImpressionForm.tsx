@@ -1,12 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  LockKeyhole,
-  ChevronRight,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, LockKeyhole, ChevronRight } from "lucide-react";
 import { impressions, type Votes } from "@/lib/impressions";
 import styles from "./Impressions.module.css";
 
@@ -23,22 +17,27 @@ export function ImpressionForm({
   error,
   preview = false,
   startSecond = false,
+  startLast = false,
 }: {
   members: Member[];
   firstCount: number;
   votes: Votes;
   onChange: (next: Votes) => void;
-  onBack: () => void;
+  onBack?: () => void;
   onSubmit: (next: Votes) => void;
   busy?: boolean;
   error?: string | null;
   preview?: boolean;
   startSecond?: boolean;
+  startLast?: boolean;
 }) {
-  const [person, setPerson] = useState(startSecond || !firstCount ? -1 : 0);
+  const [person, setPerson] = useState(
+    startSecond || !firstCount ? -1 : startLast ? firstCount - 1 : 0,
+  );
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    sheet.current?.scrollIntoView({ block: "start" });
+    if (sheet.current && sheet.current.getBoundingClientRect().top < 0)
+      sheet.current.scrollIntoView({ block: "start" });
   }, [person]);
   const first = person >= 0 && person < firstCount;
   const last = first && person === members.length - 1;
@@ -53,7 +52,7 @@ export function ImpressionForm({
   }
   function back() {
     if (busy) return;
-    if (person === 0 || (person === -1 && !firstCount)) onBack();
+    if (person === 0 || (person === -1 && !firstCount)) onBack?.();
     else go(person === -1 ? firstCount - 1 : first ? person - 1 : -1);
   }
   function setChoices(next: number[]) {
@@ -79,9 +78,11 @@ export function ImpressionForm({
       {person === -1 ? (
         <>
           <header>
-            <button aria-label="1차로 돌아가기" onClick={() => back()}>
-              <ArrowLeft size={19} />
-            </button>
+            {(firstCount > 0 || onBack) && (
+              <button aria-label="1차로 돌아가기" onClick={() => back()}>
+                <ArrowLeft size={19} />
+              </button>
+            )}
             2차 모임
           </header>
           <div className={styles.intro}>
@@ -110,15 +111,22 @@ export function ImpressionForm({
             );
           })}
           <button className={styles.primary} onClick={finish} disabled={busy}>
-            피드백 마치기 <Check size={17} />
+            {Object.keys(votes).some((id) =>
+              members.slice(firstCount).some((m) => m.id === id),
+            )
+              ? "다음"
+              : "건너뛰기"}{" "}
+            <ArrowRight size={17} />
           </button>
         </>
       ) : (
         <>
           <header>
-            <button aria-label="이전" onClick={back}>
-              <ArrowLeft size={19} />
-            </button>
+            {(onBack || person !== 0) && (
+              <button aria-label="이전" onClick={back}>
+                <ArrowLeft size={19} />
+              </button>
+            )}
             {first ? "1차 모임" : "2차 모임"}
             {first && (
               <small>
@@ -164,7 +172,7 @@ export function ImpressionForm({
           </p>
           <button className={styles.primary} onClick={save} disabled={busy}>
             {last
-              ? "피드백 마치기"
+              ? "다음"
               : choices.length
                 ? first
                   ? "다음"

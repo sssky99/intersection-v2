@@ -5,7 +5,7 @@ import { LockKeyhole, MailOpen } from "lucide-react";
 import { impressions } from "@/lib/impressions";
 import styles from "./Impressions.module.css";
 
-function Clock({ seconds }: { seconds: number }) {
+export function Clock({ seconds }: { seconds: number }) {
   const reduced = useReducedMotion();
   const values = [
     Math.floor(seconds / 3600),

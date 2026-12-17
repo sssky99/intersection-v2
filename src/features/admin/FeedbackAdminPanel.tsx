@@ -50,6 +50,8 @@ type StructuredPlaceFeedback = Partial<Record<PlaceAxis, number>> & {
   overall_member_ids?: string[];
   dinner_member_unsure?: boolean;
   overall_member_unsure?: boolean;
+  feedback_version?: string;
+  meeting_note?: string | null;
   disruptive_member_note?: string | null;
 };
 
@@ -495,7 +497,13 @@ export function FeedbackAdminPanel() {
                         </p>
                       </div>
                       <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
-                        {hasCurrentQuestionnaire ? (
+                        {feedback.place_feedback?.feedback_version === "reunion_v1" ? (
+                          <MemberSelectionSummary
+                            label="다시 만나보고 싶은 사람"
+                            memberIds={feedback.place_feedback.overall_member_ids ?? []}
+                            profileMap={profileMap}
+                          />
+                        ) : hasCurrentQuestionnaire ? (
                           <>
                             <PersonFeedbackSummary
                               label="첫 테이블 멤버 평가"
@@ -853,6 +861,16 @@ function MeetingFeedbackSummary({
 }) {
   const ratings = placeFeedback?.meeting_ratings;
   const placeRatings = placeFeedback?.place_ratings;
+  if (placeFeedback?.feedback_version === "reunion_v1") {
+    return (
+      <div className="min-w-0 rounded-xl bg-white px-4 py-4 xl:col-span-2">
+        <p className="text-[11px] font-bold text-black/35">좋았던 점 or 아쉬웠던 점</p>
+        <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-black/65">
+          {placeFeedback.meeting_note || "남긴 한마디가 없어요."}
+        </p>
+      </div>
+    );
+  }
   const negativeEntries = Object.entries(
     placeFeedback?.negative_member_feedback ?? {},
   );

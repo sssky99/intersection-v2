@@ -1,0 +1,82 @@
+.panel {
+  animation: rise 0.28s ease-out;
+  word-break: keep-all;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+.photo,
+.symbol {
+  display: grid;
+  place-items: center;
+  background: #ebe5d8;
+  border-radius: 50%;
+  margin: 0 auto 17px;
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+}
+.limit {
+  font-size: 13px;
+  color: #726b61;
+  text-align: center;
+  margin: -10px 0 24px;
+}
+.person {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 13px 2px;
+  border-bottom: 1px solid #34271119;
+}
+.person .photo {
+  width: 56px;
+  height: 56px;
+  margin: 0;
+}
+.pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  font-size: 17px;
+}
+.pick span {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid #bdb5a8;
+  transition: background 0.2s;
+}
+.pick[aria-pressed="true"] span {
+  background: #24221f;
+  color: white;
+  border-color: #24221f;
+}
+.pick:disabled {
+  opacity: 0.45;
+}
+.note {
+  width: 100%;
+  min-height: 160px;
+  margin-top: 26px;
+  padding: 18px;
+  border: 1px solid #d9d2c4;
+  border-radius: 16px;
+  background: #fcf9f2;
+  font-size: 16px;
+}
+.cta:disabled {
+  opacity: 0.34;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
