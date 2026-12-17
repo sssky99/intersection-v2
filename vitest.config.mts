@@ -7,6 +7,10 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: "@/components",
+        replacement: fileURLToPath(new URL("./components", import.meta.url)),
+      },
+      {
         find: "@/lib",
         replacement: fileURLToPath(new URL("./lib", import.meta.url)),
       },
