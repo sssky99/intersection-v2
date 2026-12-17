@@ -1,4 +1,6 @@
 "use client";
+import { ImpressionForm } from "./ImpressionForm";
+import type { Votes } from "@/lib/impressions";
 import { SafeImage } from "@/components/SafeImage";
 import { fallbackNickname } from "@/lib/memberDisplayName";
 import { ticketFeedbackBodyText, ticketStageText } from "@/lib/ticketStageCopy";
@@ -97,6 +99,8 @@ export function TicketFeedbackForm({
   const [disruptiveMemberNote, setDisruptiveMemberNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [showImpressions,setShowImpressions] = useState(false);
+  const [votes,setVotes] = useState<Votes>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [feedbackStepIndex, setFeedbackStepIndex] = useState(0);
   const [feedbackStepDirection, setFeedbackStepDirection] = useState(1);
@@ -115,11 +119,13 @@ export function TicketFeedbackForm({
     setDisruptiveMemberNote("");
     setSubmitting(false);
     setSubmitted(false);
+    setShowImpressions(false);
+    setVotes({});
     setSubmitError(null);
     setFeedbackStepIndex(0);
     setFeedbackStepDirection(1);
     setFeedbackPhotoPreview(null);
-  }, [joinsAtSecondActivity, otherMembers, overallMembers, userTicket.waitlistId]);
+  }, [joinsAtSecondActivity, userTicket.waitlistId]);
 
   useEffect(() => {
     if (!feedbackPhotoPreview) return;
@@ -293,7 +299,10 @@ export function TicketFeedbackForm({
     disruptive_member_note: disruptiveMemberNote.trim() || null,
   });
 
-  const submitFeedback = async () => {
+  const eligible = new Map(overallMembers.filter(m=>!noShowMemberIds.includes(m.id)).map(m=>[m.id,m]));
+  const first = joinsAtSecondActivity ? [] : otherMembers.filter(m=>eligible.has(m.id));
+  const second = [...eligible.values()].filter(m=>!first.some(f=>f.id===m.id));
+  const submitFeedback = async (impressions:Votes = {}) => {
     if (submitting || !canSubmit) return;
     if (previewMode) {
       setSubmitted(true);
@@ -312,6 +321,7 @@ export function TicketFeedbackForm({
           selectedMemberIds: selectedPositiveMemberIds,
           memberFeedback: payloadMemberFeedback(),
           placeFeedback: payloadMeetingFeedback(),
+          impressions: Object.fromEntries(Object.entries(impressions).filter(([id])=>eligible.has(id))),
         }),
       });
 
@@ -345,6 +355,13 @@ export function TicketFeedbackForm({
         </section>
       </div>
     );
+  }
+
+  if (showImpressions && eligible.size) {
+    return <ImpressionForm key={[...first,...second].map(m=>m.id).join(",")}
+      members={[...first,...second].map(m=>({...m,name:memberRealName(m)}))}
+      firstCount={first.length} votes={votes} onChange={setVotes} busy={submitting}
+      onBack={()=>{setShowImpressions(false);setSubmitError(null)}} onSubmit={submitFeedback} error={submitError}/>;
   }
 
   return (
@@ -717,10 +734,10 @@ export function TicketFeedbackForm({
           <button
             type="button"
             disabled={submitting || !canSubmit}
-            onClick={() => void submitFeedback()}
+            onClick={() => eligible.size ? setShowImpressions(true) : void submitFeedback()}
             className="h-12 flex-1 rounded-full bg-[#24211d] text-sm font-black text-[#faf8f3] shadow-[0_10px_24px_rgba(36,33,29,0.18)] transition hover:bg-black disabled:cursor-not-allowed disabled:bg-black/20 disabled:shadow-none"
           >
-            {submitLabel}
+            {eligible.size ? "다음" : submitLabel}
           </button>
         ) : null}
       </div>

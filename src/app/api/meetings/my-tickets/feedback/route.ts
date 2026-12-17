@@ -2,6 +2,7 @@ import { fetchGroupStageLocationsByInstance } from "@/server/meetings/operations
 import { meetingFeedbackWindow } from "@/lib/meetingOperations";
 import { feedbackInstanceIdsForViewer } from "@/lib/feedbackScope";
 import { fetchTicketGroupContext } from "@/lib/ticketGroupContext";
+import { normalizeImpressions } from "@/lib/impressions";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -18,6 +19,7 @@ type MemberFeedbackValue = {
 } & Partial<Record<PersonAxis, number | null>>;
 
 type FeedbackRequest = {
+  impressions?: unknown;
   waitlistId?: string;
   selectedMemberIds?: unknown;
   memberFeedback?: unknown;
@@ -263,6 +265,12 @@ export async function POST(request: Request) {
   const selectedMemberIds = normalizeSelectedMemberIds(body?.selectedMemberIds);
   const memberFeedback = normalizeMemberFeedback(body?.memberFeedback);
   const placeFeedback = normalizePlaceFeedback(body?.placeFeedback);
+  const impressions = normalizeImpressions(body?.impressions);
+  if (!impressions || Object.keys(impressions).some(id =>
+    memberFeedback?.[id]?.connection_intent === "no_show" ||
+    Object.hasOwn(placeFeedback?.negative_member_feedback ?? {},id))) {
+    return NextResponse.json({error:"Invalid impressions."},{status:400});
+  }
 
   if (
     !waitlistId ||
@@ -291,6 +299,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Ticket not found." }, { status: 404 });
     }
 
+    if (row.status === "feedback_done") return NextResponse.json({ok:true});
     if (row.status !== "approved") {
       return NextResponse.json(
         { error: "Feedback is only available for confirmed tickets." },
@@ -365,6 +374,7 @@ export async function POST(request: Request) {
     const allSubmittedMemberIds = new Set([
       ...selectedMemberIds,
       ...Object.keys(memberFeedback),
+      ...Object.keys(impressions),
       ...feedbackTargetIds(placeFeedback),
     ]);
     for (const memberId of allSubmittedMemberIds) {
@@ -377,7 +387,7 @@ export async function POST(request: Request) {
     }
 
     const { data: completedAt, error: saveError } = await supabase.rpc(
-      "save_validated_meeting_feedback",
+      "save_meeting_feedback_with_impressions",
       {
         p_participation_id: row.id,
         p_user_id: user.id,
@@ -387,6 +397,7 @@ export async function POST(request: Request) {
         p_selected_member_ids: selectedMemberIds,
         p_member_feedback: memberFeedback,
         p_place_feedback: placeFeedback,
+        p_impressions: row.ticket_snapshot?.feedbackPreviewSourceInstanceId ? {} : impressions,
       },
     );
     if (saveError) throw saveError;

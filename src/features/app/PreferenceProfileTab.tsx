@@ -1,4 +1,5 @@
 "use client";
+import { LiveImpressions } from "@/features/feedback/ImpressionProfile";
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -616,6 +617,7 @@ export function SelectionColumn({
 
 export function PreferenceProfileTab({
   profile,
+  children,
   initialAccountOpen = false,
   loggingOut,
   logoutError,
@@ -646,6 +648,7 @@ export function PreferenceProfileTab({
 }: {
   profile: ProfileRow;
   initialAccountOpen?: boolean;
+  children?: React.ReactNode;
   loggingOut: boolean;
   logoutError: string | null;
   answers?: Record<number, QuestionAnswer>;
@@ -1139,7 +1142,7 @@ export function PreferenceProfileTab({
 
         </section>
 
-        <p className="mt-5 rounded-2xl bg-[#faf8f2] px-5 py-4 text-sm font-semibold text-black/60">프로필 진행도 · 추가 질문 개편 중</p>
+        {children ?? (!previewMode && <LiveImpressions key={profile.user_id}/>)}
 
         {showOperatorQuestionReview && (
           <button

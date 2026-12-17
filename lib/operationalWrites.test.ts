@@ -40,6 +40,12 @@ beforeAll(async () => {
   for (const file of ["20260906031238_harden_feedback_and_application_writes.sql", "20260906031248_recover_interrupted_webhooks.sql", "20260906050350_centralize_admin_waitlist_changes.sql"]) {
     await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
   }
+  await db.exec(`
+    create schema private;
+    alter table ticket_instances add column event_time time default '18:00';
+    alter table meeting_groups add column event_id uuid, add column feedback_scope_key text;
+  `);
+  await db.exec(readFileSync("supabase/migrations/20261217071703_meeting_impressions.sql", "utf8"));
 }, 30_000);
 
 beforeEach(async () => {
@@ -52,6 +58,32 @@ afterAll(async () => { await db?.close(); });
 
 const ensure = () => db.query("select ensure_application_participation(10,$1,$2,'{}') as id", [userId, instanceId]);
 const save = () => db.query("select save_validated_meeting_feedback(1,$1,$2,null,'{}','{}','{}','{}')", [userId, instanceId]);
+
+describe("meeting impressions", () => {
+  const submit = (tags: number[]) => db.query(
+    "select save_meeting_feedback_with_impressions(1,$1,$2,null,'{}','{}','{}','{}',$3)",
+    [userId,instanceId,JSON.stringify({[tokenA]:tags})]
+  );
+  const read = async () => (await db.query("select my_meeting_impressions($1) as result",[tokenA])).rows[0];
+  it("rejects unrelated members and invalid votes without completing feedback", async () => {
+    await expect(submit([1])).rejects.toThrow(/recipient/);
+    await db.query("insert into ticket_participations(user_id,ticket_instance_id,status) values($1,$2,'approved')",[tokenA,instanceId]);
+    await expect(submit([1,1])).rejects.toThrow(/Duplicate/);
+    await expect(submit([1,2,3,4])).rejects.toThrow();
+    expect((await db.query("select status from ticket_participations where id=1")).rows[0]).toEqual({status:"approved"});
+  });
+  it("releases only counts at Seoul noon and ignores retries", async () => {
+    await db.query("insert into ticket_participations(user_id,ticket_instance_id,status) values($1,$2,'approved')",[tokenA,instanceId]);
+    await submit([6,2]); await submit([4]);
+    expect((await db.query("select release_at = '2026-09-07 12:00:00+09' as correct from private.meeting_impressions")).rows).toEqual([{correct:true}]);
+    await db.exec("update private.meeting_impressions set release_at=now()+interval '1 hour'");
+    expect(await read()).toMatchObject({result:{totals:{},recent:{}}});
+    expect(JSON.stringify(await read())).not.toContain('"6"');
+    await db.exec("update private.meeting_impressions set release_at=now()");
+    expect(await read()).toMatchObject({result:{totals:{6:1,2:1},recent:{6:1,2:1}}});
+    await db.exec("truncate private.meeting_impressions");
+  });
+});
 
 describe("atomic participation and feedback writes", () => {
   it("preserves confirmed status and reservation snapshot on repeated application linking", async () => {
