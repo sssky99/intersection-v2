@@ -18,34 +18,20 @@ export function ReviewsTab({ reviews }: { reviews: readonly MeetingReview[] }) {
   const [preview, setPreview] = useState<readonly MeetingReview[]>([]);
   useEffect(() => {
     let disposed = false;
-    let revision = 0;
-    let unsubscribe: (() => void) | undefined;
-    void import("@/lib/supabase/client").then(({ createClient }) => {
+    void import("@/lib/supabase/client").then(async ({ createClient }) => {
       if (disposed) return;
-      const client = createClient();
-      let lastUser: string | null = null;
-      const { data } = client.auth.onAuthStateChange((_event, session) => {
-        const id = session?.user.id ?? null;
-        if (disposed || id === lastUser) return;
-        lastUser = id;
-        const current = ++revision;
-        setPreview([]);
-        if (!id) return;
-        // Run after the auth callback. Row-level security enforces ownership.
-        setTimeout(() => {
-          if (disposed || current !== revision) return;
-          void client.from("private_review_previews").select("reviews")
-            .eq("user_id", id).maybeSingle().then(({ data, error }) => {
-              if (disposed || current !== revision || error) return;
-              if (Array.isArray(data?.reviews)) setPreview(data.reviews);
-            });
-        }, 0);
-      });
-      unsubscribe = () => data.subscription.unsubscribe();
-    }).catch(() => { /* Keep published reviews if the client is unavailable. */ });
-    return () => { disposed = true; unsubscribe?.(); };
+      const { data, error } = await createClient()
+        .from("meeting_review_examples")
+        .select("reviews")
+        .eq("edition", "current")
+        .maybeSingle();
+      if (!disposed && !error && Array.isArray(data?.reviews)) {
+        setPreview(data.reviews);
+      }
+    }).catch(() => { /* Keep published reviews if examples are unavailable. */ });
+    return () => { disposed = true; };
   }, []);
-  if (preview.length) return <PrivateReviews reviews={preview} />;
+  if (preview.length) return <ExampleReviews reviews={preview} />;
   return (
     <section aria-label="모임 후기" className={styles.reviews}>
       <h1>모임 후기</h1>
@@ -74,17 +60,17 @@ export function ReviewsTab({ reviews }: { reviews: readonly MeetingReview[] }) {
 }
 
 
-function PrivateReviews({ reviews }: { reviews: readonly MeetingReview[] }) {
+function ExampleReviews({ reviews }: { reviews: readonly MeetingReview[] }) {
   return (
     <section aria-label="모임 후기" className={previewStyles.reviews}>
-      <h1>모임 후기<small >비공개 미리보기 · 가상 후기</small></h1>
+      <h1>모임 후기<small>예시 후기</small></h1>
       {reviews.length === 0 ? (
         <p className={previewStyles.empty}>아직 등록된 후기가 없어요.</p>
       ) : (
         <ul>
           {reviews.map(({ id, date, body, title, photo, surname, attendedAtReview: count }) => (
             <li key={id} data-returning={count > 1}>
-              <header><img alt="" src={photo}/><div><div className={previewStyles.heading}><h2>{title}</h2><time>{date}</time></div><div className={previewStyles.byline}><span>{surname}**</span><span aria-hidden="true">·</span><strong>{count}회차 참여</strong></div></div></header><p>{body}</p>
+              <header><img alt="" src={photo}/><div><div className={previewStyles.heading}><h2>{title}</h2><time>{date}</time></div><div className={previewStyles.byline}><span>{surname}**</span><span aria-hidden="true">·</span><strong>{count}회차 참여</strong><span aria-hidden="true">·</span><span>예시</span></div></div></header><p>{body}</p>
             </li>
           ))}
         </ul>
