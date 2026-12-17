@@ -64,9 +64,6 @@ function PhotoReviews({ reviews }: { reviews: readonly MeetingReview[] }) {
   return (
     <section aria-label="모임 후기" className={previewStyles.reviews}>
       <h1>모임 후기</h1>
-      <p style={{margin: "-8px 0 18px 5px", color: "#776f65", fontSize: 13, lineHeight: 1.5}}>
-        카카오톡으로 받은 후기를 바탕으로 재구성했어요.
-      </p>
       {reviews.length === 0 ? (
         <p className={previewStyles.empty}>아직 등록된 후기가 없어요.</p>
       ) : (
