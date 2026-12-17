@@ -1,0 +1,49 @@
+.reviews {
+  padding: calc(18px + env(safe-area-inset-top)) 18px calc(106px + env(safe-area-inset-bottom));
+  background: #f7f4ed;
+  color: #24211d;
+  font-family: Pretendard, sans-serif;
+  word-break: keep-all;
+  min-height: 100%;
+}
+.reviews h1 {
+  font: 400 27px/44px "KMU80 Sungkok Serif", serif;
+  letter-spacing: -.045em;
+  margin: 0 0 18px 5px;
+}
+.reviews ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.reviews li {
+  border-radius: 21px;
+  background: #fffefa;
+  padding: 23px 23px 21px;
+  box-shadow: 0 1px 3px #50321106;
+}
+.reviews li p {
+  font-size: 17px;
+  line-height: 1.58;
+  color: #211f1e;
+  letter-spacing: -.023em;
+  margin: 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.byline { display: flex; align-items: baseline; gap: 7px; margin-top: 13px; font-size: 13px; line-height: 19px; color: #665f59; letter-spacing: .01em; }
+.byline span[aria-hidden] { color: #9e958b; }
+.byline strong { font-weight: 400; letter-spacing: -.015em; color: inherit; }
+.reviews [data-returning=true] strong { font-weight: 600; }
+.empty { margin: 0; padding: 48px 0; color: #665f59; text-align: center; }
+@media (max-width: 359px) {
+ .reviews { padding-inline: 13px; }
+ .reviews h1 { font-size: 23px; }
+ .reviews li { padding-inline: 19px; }
+}
+
+.reviews h1{margin-bottom:14px}
+.reviews li{padding:20px 20px 21px}
+.reviews header>div{flex:1;min-width:0}.heading{display:flex;align-items:baseline;justify-content:space-between;gap:5px}.reviews time{font-size:12.5px;color:#8b8177;white-space:nowrap;font-weight:450;font-variant-numeric:tabular-nums}.reviews h1 small{float:right;font:450 12px/44px Pretendard;letter-spacing:0;color:#776f65;margin-right:6px}.reviews header{display:flex;align-items:center;gap:13px}
+.reviews img{width:54px;height:54px;border-radius:13px;object-fit:cover}
+.reviews h2{font-size:16px;line-height:21px;letter-spacing:-.03em;font-weight:680;margin:0;text-wrap:pretty}
+.byline{margin-top:4px;color:#827970;gap:6px;font-size:13px}
+.byline span:first-child{font-weight:580;color:#514941}
+.reviews li p{margin-top:14px;text-wrap:pretty;font-size:16px;line-height:1.58;font-weight:420;letter-spacing:-.021em;white-space:pre-line}
+.reviews li{box-shadow:0 2px 4px rgba(63,45,24,.045),0 6px 16px -4px rgba(63,45,24,.115)}.reviews header img{flex-shrink:0}.reviews h1 small{font-size:11px}.reviews header h2{font-weight:700}.reviews h1 small{margin-right:58px}@media(max-width:355px){.reviews h1 small{font-size:10px;margin-right:53px}}
